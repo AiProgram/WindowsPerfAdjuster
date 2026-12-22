@@ -1,0 +1,21 @@
+WindowsPerfAdjuster 1.0.0 环境信息
+系统架构: ARM64
+逻辑处理器: 6（处理器组: 1）
+当前进程可用掩码: 0x3F（0-5，共 6 个逻辑 CPU）
+系统 CPU Sets: 6 个
+  ID 256 -> 处理器组 0, CPU 0, 核心 0, 能效类 0
+  ID 257 -> 处理器组 0, CPU 1, 核心 1, 能效类 0
+  ID 258 -> 处理器组 0, CPU 2, 核心 2, 能效类 0
+  ID 259 -> 处理器组 0, CPU 3, 核心 3, 能效类 0
+  ID 260 -> 处理器组 0, CPU 4, 核心 4, 能效类 0
+  ID 261 -> 处理器组 0, CPU 5, 核心 5, 能效类 0
+
+可用演示机制:
+  硬亲和性: SetProcessAffinityMask
+  软亲和性: SetProcessDefaultCpuSets / SetProcessDefaultCpuSetMasks
+  优先级:   SetPriorityClass
+  Job 限额: CreateJobObject / SetInformationJobObject
+  内存提示: ProcessMemoryPriority / SetProcessWorkingSetSize
+  电源提示: ProcessPowerThrottling（仅公开执行速度位）
+限制: 当前演示仅在处理器组 0 内设置亲和性和 CPU Sets；多处理器组机器需扩展。
+      ProcessPowerThrottling 与 CPU Sets 的效果依系统调度/电源状态而异；仅作为提示。

@@ -1,0 +1,105 @@
+{
+  "tool": "WindowsPerfAdjuster",
+  "version": "1.0.0",
+  "timestampUtc": "2026-12-22T14:35:50Z",
+  "machine": {
+    "logicalProcessors": 6,
+    "processorGroups": 1,
+    "availableProcessorsInCurrentMask": 6,
+    "currentAffinityMask": "0-5",
+    "architecture": "ARM64"
+  },
+  "results": [
+    {
+      "id": "affinity",
+      "title": "CPU 亲和度硬限制",
+      "ok": true,
+      "before": 97.0898,
+      "after": 16.4246,
+      "beforeText": "97.1% 总CPU（5.83 核）",
+      "afterText": "16.4% 总CPU（0.99 核）",
+      "unit": "% 系统总 CPU",
+      "changePercent": -83.083,
+      "note": "SetProcessAffinityMask 是硬亲和性：把高负载进程限制到 1 个逻辑 CPU 后，总 CPU 使用由 97.1% 降至 16.4%，从 5.83 核压到 0.99 核（-83.1%）。进程即使还有更多忙等线程，也只能在被选中的 CPU 上运行。",
+      "metrics": {"beforeCores": 5.8254, "afterCores": 0.9855, "beforeSystemPercent": 97.0898, "afterSystemPercent": 16.4246, "availableProcessors": 6, "workerThreads": 12, "midCores": 2.9642, "midSystemPercent": 49.4026}
+    },
+    {
+      "id": "cpusets",
+      "title": "CPU Sets 软亲和性",
+      "ok": true,
+      "before": 95.1779,
+      "after": 16.5003,
+      "beforeText": "95.2% 总CPU（5.71 核）",
+      "afterText": "16.5% 总CPU（0.99 核）",
+      "unit": "% 系统总 CPU",
+      "changePercent": -82.664,
+      "note": "CPU Sets 是软亲和性（调度偏好），与 SetProcessAffinityMask 的硬掩码不同。SetProcessDefaultCpuSets 成功设置并读回 {256} 后，进程总 CPU 使用由 95.2% 变为 16.5%（-82.7%）。当系统处于争用、电源管理或核心保留场景时，CPU Sets 可能不如硬亲和性严格；需要强限制时应使用亲和性掩码或 Job 配额。",
+      "metrics": {"beforeCores": 5.7107, "afterCores": 0.99, "cpuSetCount": 6, "targetCpuSetId": 256, "readbackCount": 1, "availableProcessors": 6}
+    },
+    {
+      "id": "job",
+      "title": "Job Objects CPU 速率硬上限",
+      "ok": true,
+      "before": 96.9666,
+      "after": 22.2467,
+      "beforeText": "97.0% 总CPU（5.82 核）",
+      "afterText": "22.2% 总CPU（1.33 核）",
+      "unit": "% 系统总 CPU",
+      "changePercent": -77.057,
+      "note": "Job Objects 的 CPU 速率控制是硬配额：达到每个调度间隔的配额后，Job 内所有线程在剩余间隔内不再运行。本例先将进程加入 Job（带 KILL_ON_JOB_CLOSE 兜底），运行中再设置 25% 系统 CPU 硬上限，实际由 5.82 核降至 1.33 核（-77.1%）。它覆盖整个 Job（含子进程），不是优先级提示。",
+      "metrics": {"beforeCores": 5.818, "afterCores": 1.3348, "capPercent": 25, "capCores": 1.5, "beforeSystemPercent": 96.9666, "afterSystemPercent": 22.2467}
+    },
+    {
+      "id": "limiter",
+      "title": "CPU Limiter：动态亲和度占空比",
+      "ok": true,
+      "before": 98.0867,
+      "after": 30.0678,
+      "beforeText": "98.1% 总CPU（5.89 核）",
+      "afterText": "30.1% 总CPU（1.80 核）",
+      "unit": "% 系统总 CPU",
+      "changePercent": -69.346,
+      "note": "这不是 Process Lasso 的代码，而是对报告中“CPU Limiter 通过动态改变亲和性并恢复实现限制”的教学式复现：在基底掩码与多开放 1 个 CPU 的掩码之间按实际 CPU 时间预算切换。目标 1.80 核，实测 1.80 核；未使用应用配额或注入。强约束场景应优先使用 Job CPU 速率硬上限。",
+      "metrics": {"beforeCores": 5.8852, "afterCores": 1.8041, "targetCores": 1.8, "targetPercent": 30, "requestedPercent": 30, "baseCores": 1, "switchCount": 34, "highTicks": 77, "lowTicks": 18}
+    },
+    {
+      "id": "priority",
+      "title": "优先级类与竞争响应性",
+      "ok": true,
+      "before": 24.3791,
+      "after": 7.1648,
+      "beforeText": "24.38 ms 平均批延迟",
+      "afterText": "7.16 ms 平均批延迟",
+      "unit": "平均批处理延迟 (ms)",
+      "changePercent": -70.611,
+      "note": "把同核竞争的 4 线程后台工作负载由 Normal 降到 Idle 后，Normal 延迟探针的平均批处理延迟由 24.38 ms 降到 7.16 ms（-70.6%），完成批次数由 20 增至 124。优先级只决定竞争时的调度先后，不提供 CPU 配额；被降级的进程在 CPU 空闲时仍可运行。",
+      "metrics": {"avgBeforeMs": 24.3791, "avgAfterMs": 7.1648, "p95BeforeMs": 117.0411, "p95AfterMs": 7.5656, "iterationsBefore": 20, "iterationsAfter": 124, "backgroundThreads": 4}
+    },
+    {
+      "id": "memory",
+      "title": "工作集修剪与重新缺页",
+      "ok": true,
+      "before": 261.5273,
+      "after": 0,
+      "beforeText": "工作集 262 MB",
+      "afterText": "工作集 0 B",
+      "unit": "工作集 (MB)",
+      "changePercent": -100,
+      "note": "SetProcessWorkingSetSize(h, -1, -1) 把工作集从 262 MB 压到 0 B（-100.0%），但私有提交仍是 257 MB；重新触页后工作集恢复并由系统补回缺页 65690 次。工作集修剪只能作为显式的短时手段，反复清内存可能增加缺页、延迟和耗电，报告中不推荐作为通用优化。",
+      "metrics": {"beforeMb": 261.5273, "afterTrimMb": 0, "afterTouchMb": 256.5938, "privateBeforeMb": 257.1367, "privateTrimmedMb": 257.1367, "refaultPageFaults": 65690, "reTouchMs": 102.272}
+    },
+    {
+      "id": "power",
+      "title": "ProcessPowerThrottling 执行速度节流",
+      "ok": true,
+      "before": 95.891,
+      "after": 97.6528,
+      "beforeText": "95.9% 总CPU（5.75 核）",
+      "afterText": "97.7% 总CPU（5.86 核）",
+      "unit": "% 系统总 CPU",
+      "changePercent": 1.837,
+      "note": "API 成功设置并读回 execution-speed=on，但本次采样中 CPU 使用基本不变（+1.8%）。这正说明 ProcessPowerThrottling 是调度/电源提示而非硬配额：效果取决于电源模式、电池/散热与系统调度策略，不能把它当作 CPU 限幅器。该公开结构最低要求 Windows 10 1709；本 demo 只使用 Version、ControlMask、StateMask 的公开执行速度位。",
+      "metrics": {"beforeCores": 5.7535, "afterCores": 5.8592, "controlMask": 1, "stateMask": 1, "executionSpeedOn": 1}
+    }
+  ]
+}

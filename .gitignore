@@ -1,0 +1,20 @@
+# Build output
+/build/
+/build-*/
+/out/
+/cmake-build-*/
+.vs/
+
+# MSVC intermediate files
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.lib
+*.exp
+*.res
+
+# User-local files
+*.user
+*.suo
+*.log

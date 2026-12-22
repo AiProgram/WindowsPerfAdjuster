@@ -1,0 +1,87 @@
+#include "common.h"
+
+#include <exception>
+#include <string>
+#include <vector>
+
+#include "demos.h"
+#include "manage.h"
+#include "worker.h"
+
+namespace {
+
+void printHelp() {
+    wp::outLine(std::wstring(L"WindowsPerfAdjuster ") + wp::kVersionText +
+                L" — Windows 进程性能调优演示（CLI）");
+    wp::outLine();
+    wp::outLine(L"用法: winperf <命令> [参数]");
+    wp::outLine(L"命令:");
+    wp::outLine(L"  demo <affinity|cpusets|job|limiter|priority|memory|power|all> [选项]");
+    wp::outLine(L"      运行受控对比实验并输出前后指标；demo all 运行全部并汇总。");
+    wp::outLine(L"  apply --pid <PID> [操作...]");
+    wp::outLine(L"      对指定进程设置亲和性、优先级、CPU Sets、电源/内存提示或修剪工作集，");
+    wp::outLine(L"      每项修改都用 API 读回验证。");
+    wp::outLine(L"  inspect --pid <PID>     查看目标进程当前可调状态");
+    wp::outLine(L"  info                    显示当前环境、CPU 拓扑与 CPU Sets");
+    wp::outLine(L"  worker <cpu|memory|latency> ...  内部工作负载进程（由 demo 自动调用）");
+    wp::outLine();
+    wp::outLine(L"常用示例:");
+    wp::outLine(L"  winperf demo affinity");
+    wp::outLine(L"  winperf demo all --json report.json");
+    wp::outLine(L"  winperf inspect --pid 1234");
+    wp::outLine(L"  winperf apply --pid 1234 --affinity 0 --priority below-normal");
+    wp::outLine();
+    wp::outLine(L"说明:");
+    wp::outLine(L"  * 目标系统: Windows 10 1709+（CPU Sets 与电源节流需要 Windows 10）。");
+    wp::outLine(L"  * 只使用公开 Win32 API；不注入、不改写目标内存、不写 IFEO 持久化规则、不设置 Realtime 优先级。");
+    wp::outLine(L"  * 需要管理员权限的操作在普通权限下会返回明确错误；受保护/反作弊进程可能拒绝修改。");
+    wp::outLine(L"  * 演示仅在处理器组 0 内设置亲和性/CPU Sets；更多处理器组需使用 CPU Set Masks 扩展。");
+    wp::outLine(L"  * 这些是类别 B 的运行时调优（见研究报告），不是应用厂商支持策略，应作为短时、可回滚的例外使用。");
+    wp::outLine();
+    wp::outLine(L"各子命令帮助: winperf demo --help | winperf apply --help | winperf inspect --help");
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    try {
+        std::vector<std::wstring> args;
+        for (int i = 1; i < argc; ++i) {
+            args.emplace_back(argv[i]);
+        }
+        if (args.empty() || args[0] == L"--help" || args[0] == L"-h" || args[0] == L"help") {
+            printHelp();
+            return 0;
+        }
+        if (args[0] == L"--version" || args[0] == L"version") {
+            wp::outLine(std::wstring(L"WindowsPerfAdjuster ") + wp::kVersionText);
+            return 0;
+        }
+
+        const std::wstring command = wp::toLower(args[0]);
+        std::vector<std::wstring> rest(args.begin() + 1, args.end());
+        if (command == L"demo") {
+            return wp::runDemoCommand(rest);
+        }
+        if (command == L"apply") {
+            return wp::runApplyCommand(rest);
+        }
+        if (command == L"inspect") {
+            return wp::runInspectCommand(rest);
+        }
+        if (command == L"info") {
+            return wp::runInfoCommand(rest);
+        }
+        if (command == L"worker") {
+            return wp::runWorker(rest);
+        }
+
+        wp::outLine(L"错误: 未知命令 " + args[0]);
+        wp::outLine();
+        printHelp();
+        return 2;
+    } catch (const std::exception& error) {
+        wp::outLine(std::wstring(L"错误: ") + wp::fromUtf8(error.what()));
+        return 1;
+    }
+}
