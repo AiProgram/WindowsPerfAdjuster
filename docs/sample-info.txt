@@ -1,4 +1,4 @@
-WindowsPerfAdjuster 1.0.0 环境信息
+WindowsPerfAdjuster 1.1.0 环境信息
 系统架构: ARM64
 逻辑处理器: 6（处理器组: 1）
 当前进程可用掩码: 0x3F（0-5，共 6 个逻辑 CPU）

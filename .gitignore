@@ -2,6 +2,7 @@
 /build/
 /build-*/
 /artifacts/
+/winperf-policy-demo/
 /out/
 /cmake-build-*/
 .vs/

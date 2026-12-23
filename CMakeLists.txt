@@ -9,6 +9,10 @@ add_executable(winperf
     src/worker.cpp
     src/demos.cpp
     src/manage.cpp
+    src/json.cpp
+    src/registry.cpp
+    src/policy_catalog.cpp
+    src/policy.cpp
     src/main.cpp
 )
 
@@ -28,7 +32,7 @@ if(MSVC)
 endif()
 
 if(WIN32)
-    target_link_libraries(winperf PRIVATE psapi)
+    target_link_libraries(winperf PRIVATE psapi advapi32)
 endif()
 
 install(TARGETS winperf RUNTIME DESTINATION bin)

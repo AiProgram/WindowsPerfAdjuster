@@ -1,9 +1,11 @@
 #include "common.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cwctype>
+#include <filesystem>
 #include <iomanip>
 #include <limits>
 #include <locale>
@@ -139,6 +141,149 @@ void writeTextFileUtf8(const std::wstring& path, const std::string& content) {
         CloseHandle(file);
         throw;
     }
+}
+
+std::string readFileBytes(const std::wstring& path) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        throwLastError((L"打开文件 " + path).c_str());
+    }
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(file, &size) || size.QuadPart < 0) {
+        const DWORD error = GetLastError();
+        CloseHandle(file);
+        throwWin32((L"GetFileSizeEx " + path).c_str(), error);
+    }
+    std::string content(static_cast<size_t>(size.QuadPart), '\0');
+    size_t offset = 0;
+    try {
+        while (offset < content.size()) {
+            DWORD read = 0;
+            const DWORD chunk = static_cast<DWORD>(std::min<size_t>(content.size() - offset, 1u << 20));
+            if (!ReadFile(file, content.data() + offset, chunk, &read, nullptr)) {
+                throwLastError((L"ReadFile " + path).c_str());
+            }
+            if (read == 0) {
+                break;
+            }
+            offset += read;
+        }
+        content.resize(offset);
+    } catch (...) {
+        CloseHandle(file);
+        throw;
+    }
+    CloseHandle(file);
+    return content;
+}
+
+bool fileExists(const std::wstring& path) {
+    std::error_code ec;
+    return std::filesystem::exists(std::filesystem::path(path), ec) && !ec;
+}
+
+void ensureDirectory(const std::wstring& path) {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(path), ec);
+    if (ec && !fileExists(path)) {
+        fail(L"无法创建目录 " + path + L": " + fromUtf8(ec.message()));
+    }
+}
+
+void removeFileIfExists(const std::wstring& path) {
+    std::error_code ec;
+    std::filesystem::remove(std::filesystem::path(path), ec);
+    if (ec) {
+        fail(L"无法删除文件 " + path + L": " + fromUtf8(ec.message()));
+    }
+}
+
+std::wstring absolutePath(const std::wstring& path) {
+    std::error_code ec;
+    const std::filesystem::path absolute = std::filesystem::absolute(std::filesystem::path(path), ec);
+    if (ec) {
+        fail(L"无法解析绝对路径 " + path + L": " + fromUtf8(ec.message()));
+    }
+    return absolute.lexically_normal().wstring();
+}
+
+std::wstring parentDirectory(const std::wstring& path) {
+    return std::filesystem::path(path).parent_path().wstring();
+}
+
+std::wstring fileNameOf(const std::wstring& path) {
+    return std::filesystem::path(path).filename().wstring();
+}
+
+std::wstring getEnvironmentVariable(const wchar_t* name) {
+    const DWORD required = GetEnvironmentVariableW(name, nullptr, 0);
+    if (required == 0) {
+        return {};
+    }
+    std::wstring value(required, L'\0');
+    const DWORD written = GetEnvironmentVariableW(name, value.data(), required);
+    value.resize(written);
+    return value;
+}
+
+std::wstring localTimestamp() {
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    wchar_t buffer[64];
+    swprintf_s(buffer, L"%04u%02u%02u-%02u%02u%02u-%03u", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
+               st.wSecond, st.wMilliseconds);
+    return buffer;
+}
+
+std::string base64Encode(const std::vector<unsigned char>& data) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string result;
+    result.reserve(((data.size() + 2) / 3) * 4);
+    for (size_t i = 0; i < data.size(); i += 3) {
+        const uint32_t b0 = data[i];
+        const uint32_t b1 = i + 1 < data.size() ? data[i + 1] : 0;
+        const uint32_t b2 = i + 2 < data.size() ? data[i + 2] : 0;
+        const uint32_t triple = (b0 << 16) | (b1 << 8) | b2;
+        result.push_back(alphabet[(triple >> 18) & 0x3F]);
+        result.push_back(alphabet[(triple >> 12) & 0x3F]);
+        result.push_back(i + 1 < data.size() ? alphabet[(triple >> 6) & 0x3F] : '=');
+        result.push_back(i + 2 < data.size() ? alphabet[triple & 0x3F] : '=');
+    }
+    return result;
+}
+
+std::vector<unsigned char> base64Decode(const std::string& text) {
+    auto value = [](char c) -> int {
+        if (c >= 'A' && c <= 'Z') return c - 'A';
+        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+        if (c >= '0' && c <= '9') return c - '0' + 52;
+        if (c == '+') return 62;
+        if (c == '/') return 63;
+        return -1;
+    };
+    std::vector<unsigned char> result;
+    uint32_t accumulator = 0;
+    int bits = 0;
+    for (char c : text) {
+        if (c == '=') {
+            break;
+        }
+        if (std::isspace(static_cast<unsigned char>(c))) {
+            continue;
+        }
+        const int v = value(c);
+        if (v < 0) {
+            fail(L"无效的 Base64 字符");
+        }
+        accumulator = (accumulator << 6) | static_cast<uint32_t>(v);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            result.push_back(static_cast<unsigned char>((accumulator >> bits) & 0xFF));
+        }
+    }
+    return result;
 }
 
 std::wstring formatDouble(double value, int precision) {

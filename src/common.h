@@ -19,7 +19,7 @@
 
 namespace wp {
 
-inline constexpr const wchar_t* kVersionText = L"1.0.0";
+inline constexpr const wchar_t* kVersionText = L"1.1.0";
 
 std::string toUtf8(const std::wstring& text);
 std::wstring fromUtf8(const std::string& text);
@@ -35,6 +35,18 @@ void outLine(const std::wstring& text = L"");
 
 void writeAll(HANDLE handle, const void* data, size_t size);
 void writeTextFileUtf8(const std::wstring& path, const std::string& content);
+std::string readFileBytes(const std::wstring& path);
+bool fileExists(const std::wstring& path);
+void ensureDirectory(const std::wstring& path);
+void removeFileIfExists(const std::wstring& path);
+std::wstring absolutePath(const std::wstring& path);
+std::wstring parentDirectory(const std::wstring& path);
+std::wstring fileNameOf(const std::wstring& path);
+std::wstring getEnvironmentVariable(const wchar_t* name);
+std::wstring localTimestamp();
+
+std::string base64Encode(const std::vector<unsigned char>& data);
+std::vector<unsigned char> base64Decode(const std::string& text);
 
 std::wstring formatDouble(double value, int precision);
 std::wstring formatBytes(uint64_t bytes);

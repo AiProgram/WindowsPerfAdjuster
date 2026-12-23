@@ -49,6 +49,7 @@ foreach ($arch in $architectures) {
     Copy-Item -LiteralPath $builtExe -Destination (Join-Path $stageDir 'winperf.exe') -Force
     Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $stageDir 'README.md') -Force
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stageDir 'LICENSE') -Force
+    Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $stageDir 'docs') -Recurse -Force
 
     $zipAsset = Join-Path $releaseRoot "$baseName.zip"
     Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $zipAsset -CompressionLevel Optimal

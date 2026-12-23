@@ -54,7 +54,7 @@ $batLines = @(
     "call `"$vcvarsall`" $vcvarsArg >nul",
     'if errorlevel 1 exit /b 1',
     "if not exist `"$buildDir`" mkdir `"$buildDir`"",
-    "cl /nologo /std:c++17 /EHsc /O2 /MT /DNDEBUG /W4 /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /Fo`"$($buildDir + '\\')`" /Fe`"$exePath`" $($sources -join ' ') /link psapi.lib",
+    "cl /nologo /std:c++17 /EHsc /O2 /MT /DNDEBUG /W4 /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /Fo`"$($buildDir + '\\')`" /Fe`"$exePath`" $($sources -join ' ') /link psapi.lib advapi32.lib",
     'exit /b %errorlevel%'
 )
 

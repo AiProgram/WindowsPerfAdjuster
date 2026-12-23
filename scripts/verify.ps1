@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
-    [double]$Seconds = 2.0
+    [double]$Seconds = 2.0,
+    [switch]$SkipPolicies
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,3 +106,8 @@ if ($script:failures -gt 0) {
     throw "$($script:failures) verification assertion(s) failed"
 }
 Write-Host "`nAll verification checks passed. Report: $reportPath" -ForegroundColor Green
+
+if (-not $SkipPolicies) {
+    & (Join-Path $root 'scripts\verify-policies.ps1')
+    if ($LASTEXITCODE -ne 0) { throw "Policy verification failed with exit code $LASTEXITCODE" }
+}

@@ -6,6 +6,7 @@
 
 #include "demos.h"
 #include "manage.h"
+#include "policy.h"
 #include "worker.h"
 
 namespace {
@@ -23,6 +24,9 @@ void printHelp() {
     wp::outLine(L"      每项修改都用 API 读回验证。");
     wp::outLine(L"  inspect --pid <PID>     查看目标进程当前可调状态");
     wp::outLine(L"  info                    显示当前环境、CPU 拓扑与 CPU Sets");
+    wp::outLine(L"  policy <list|profiles|show|apply|rollback|demo>");
+    wp::outLine(L"      类别 A 厂商策略：Edge、Chrome、Firefox、VS Code、OneDrive、Zoom 的官方配置；");
+    wp::outLine(L"      默认只预览，必须加 --apply 才写入，支持备份与回滚；policy demo 可在模拟环境安全演示。");
     wp::outLine(L"  worker <cpu|memory|latency> ...  内部工作负载进程（由 demo 自动调用）");
     wp::outLine();
     wp::outLine(L"常用示例:");
@@ -30,15 +34,21 @@ void printHelp() {
     wp::outLine(L"  winperf demo all --json report.json");
     wp::outLine(L"  winperf inspect --pid 1234");
     wp::outLine(L"  winperf apply --pid 1234 --affinity 0 --priority below-normal");
+    wp::outLine(L"  winperf policy list --app edge");
+    wp::outLine(L"  winperf policy apply --profile edge-savings --scope user --apply");
+    wp::outLine(L"  winperf policy demo");
     wp::outLine();
     wp::outLine(L"说明:");
     wp::outLine(L"  * 目标系统: Windows 10 1709+（CPU Sets 与电源节流需要 Windows 10）。");
     wp::outLine(L"  * 只使用公开 Win32 API；不注入、不改写目标内存、不写 IFEO 持久化规则、不设置 Realtime 优先级。");
     wp::outLine(L"  * 需要管理员权限的操作在普通权限下会返回明确错误；受保护/反作弊进程可能拒绝修改。");
     wp::outLine(L"  * 演示仅在处理器组 0 内设置亲和性/CPU Sets；更多处理器组需使用 CPU Set Masks 扩展。");
-    wp::outLine(L"  * 这些是类别 B 的运行时调优（见研究报告），不是应用厂商支持策略，应作为短时、可回滚的例外使用。");
+    wp::outLine(L"  * demo / apply / inspect 属于类别 B 运行时调优：是外部 API 调度操作，不是应用厂商支持策略，");
+    wp::outLine(L"    应作为短时、可回滚的例外使用。");
+    wp::outLine(L"  * policy 属于类别 A 厂商策略：由应用自己解释执行。真实写入必须显式 --apply，先创建备份并读回验证；");
+    wp::outLine(L"    可先用 --simulate-registry 或 --sandbox-registry 做无风险演练。");
     wp::outLine();
-    wp::outLine(L"各子命令帮助: winperf demo --help | winperf apply --help | winperf inspect --help");
+    wp::outLine(L"各子命令帮助: winperf demo --help | winperf apply --help | winperf inspect --help | winperf policy --help");
 }
 
 }  // namespace
@@ -71,6 +81,9 @@ int wmain(int argc, wchar_t** argv) {
         }
         if (command == L"info") {
             return wp::runInfoCommand(rest);
+        }
+        if (command == L"policy") {
+            return wp::runPolicyCommand(rest);
         }
         if (command == L"worker") {
             return wp::runWorker(rest);
