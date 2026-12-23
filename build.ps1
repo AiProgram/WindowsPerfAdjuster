@@ -1,26 +1,29 @@
 [CmdletBinding()]
 param(
     [ValidateSet('ARM64', 'x64', 'x86')]
-    [string]$Architecture
+    [string]$Architecture,
+    [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $srcDir = Join-Path $root 'src'
-$buildDir = Join-Path $root 'build'
+$buildDir = if ($OutputDirectory) { [System.IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $root 'build' }
 $exePath = Join-Path $buildDir 'winperf.exe'
 
 if (-not $Architecture) {
     $Architecture = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'x64' }
 }
-$hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'x64' }
+$hostArchRaw = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+$hostArch = if ($hostArchRaw -eq 'ARM64') { 'ARM64' } else { 'x64' }
 $vcvarsArg = switch ("$hostArch-$Architecture") {
     'ARM64-ARM64' { 'arm64' }
+    'ARM64-x64' { 'arm64_x64' }
+    'ARM64-x86' { 'arm64_x86' }
     'x64-x64' { 'x64' }
     'x64-ARM64' { 'amd64_arm64' }
-    'ARM64-x64' { 'arm64_x64' }
-    'x64-x86' { 'x86' }
+    'x64-x86' { 'x64_x86' }
     default { $Architecture.ToLowerInvariant() }
 }
 
@@ -51,7 +54,7 @@ $batLines = @(
     "call `"$vcvarsall`" $vcvarsArg >nul",
     'if errorlevel 1 exit /b 1',
     "if not exist `"$buildDir`" mkdir `"$buildDir`"",
-    "cl /nologo /std:c++17 /EHsc /O2 /W4 /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /Fo`"$($buildDir + '\\')`" /Fe`"$exePath`" $($sources -join ' ') /link psapi.lib",
+    "cl /nologo /std:c++17 /EHsc /O2 /MT /DNDEBUG /W4 /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /Fo`"$($buildDir + '\\')`" /Fe`"$exePath`" $($sources -join ' ') /link psapi.lib",
     'exit /b %errorlevel%'
 )
 
@@ -70,4 +73,4 @@ if ($buildExit -ne 0) {
 if (-not (Test-Path -LiteralPath $exePath)) {
     throw "编译完成但未找到输出文件: $exePath"
 }
-Write-Host "Built: $exePath ($Architecture)"
+Write-Host "Built: $exePath ($Architecture, Release, static CRT)"

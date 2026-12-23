@@ -103,6 +103,9 @@ void setAffinity(HANDLE process, uint64_t mask) {
     if (mask == 0) {
         fail(L"亲和性掩码不能为 0（至少需要 1 个逻辑 CPU）");
     }
+    if (sizeof(DWORD_PTR) < sizeof(uint64_t) && (mask & 0xFFFFFFFF00000000ULL) != 0) {
+        fail(L"32 位构建的亲和性掩码只能覆盖处理器组 0 的前 32 个逻辑 CPU；请使用 x64/ARM64 构建");
+    }
     if (!SetProcessAffinityMask(process, static_cast<DWORD_PTR>(mask))) {
         throwLastError(L"SetProcessAffinityMask");
     }

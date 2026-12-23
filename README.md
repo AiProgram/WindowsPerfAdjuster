@@ -9,6 +9,18 @@
 
 > 这不是 Process Lasso 的复刻或替代品。所有演示只使用公开 Win32 API，仅做短时的运行时调整，不注入、不修改目标内存、不写 IFEO 持久化规则，也不承诺对任意应用的性能收益。
 
+## 下载预编译版本
+
+GitHub Release：[v1.0.0](https://github.com/AiProgram/WindowsPerfAdjuster/releases/tag/v1.0.0)
+
+| 平台 | 单文件下载 | 压缩包（含 README、LICENSE） |
+|---|---|---|
+| Windows x64 | [winperf-v1.0.0-windows-x64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.0.0/winperf-v1.0.0-windows-x64.exe) | [winperf-v1.0.0-windows-x64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.0.0/winperf-v1.0.0-windows-x64.zip) |
+| Windows x86 | [winperf-v1.0.0-windows-x86.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.0.0/winperf-v1.0.0-windows-x86.exe) | [winperf-v1.0.0-windows-x86.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.0.0/winperf-v1.0.0-windows-x86.zip) |
+| Windows ARM64 | [winperf-v1.0.0-windows-arm64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.0.0/winperf-v1.0.0-windows-arm64.exe) | [winperf-v1.0.0-windows-arm64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.0.0/winperf-v1.0.0-windows-arm64.zip) |
+
+发布文件为 Release 构建，静态链接 C 运行时（`/MT`），三个架构的 PE 依赖均只有 `KERNEL32.dll`，无需安装 Visual C++ Redistributable。下载后请核对 Release 附带的 `SHA256SUMS.txt`。
+
 ## 实测结果
 
 以下数据来自 `docs/sample-report.json`，在 6 个逻辑 CPU 的单处理器组 ARM64 虚拟机上默认参数运行。**CPU 百分比是目标进程占整机总 CPU 的比例**，核数由目标进程 CPU 时间 / 墙钟时间计算；其他机器上绝对值会变化，但对照关系可复现。
@@ -32,7 +44,7 @@
 ### 要求
 
 - Windows 10 1709 及以上（CPU Sets 需要 Windows 10；Job CPU 速率控制需要 Windows 8+）；
-- Visual Studio 2022/2026 Build Tools，安装“使用 C++ 的桌面开发”工作负载（MSVC、Windows SDK）；
+- Visual Studio 2022/2026 Build Tools，安装“使用 C++ 的桌面开发”工作负载（MSVC、Windows SDK），并包含目标架构工具链；
 - PowerShell 7 或 Windows PowerShell 5.1。
 
 ### 方式一：`build.ps1`（本仓库实际验证的方式）
@@ -46,6 +58,12 @@ pwsh -File .\build.ps1 -Architecture ARM64
 
 输出位于 `build\winperf.exe`。脚本通过 `vswhere.exe` 找到 Visual Studio/Build Tools，再调用 `vcvarsall.bat` 和 `cl.exe`；目标架构默认跟随当前主机架构。
 
+`build.ps1` 使用 Release 优化（`/O2`）和静态 C 运行时（`/MT`），可通过 `-OutputDirectory` 指定独立输出目录：
+
+```powershell
+pwsh -File .\build.ps1 -Architecture x64 -OutputDirectory .\artifacts\build\x64
+```
+
 ### 方式二：CMake
 
 ```powershell
@@ -54,6 +72,14 @@ cmake --build build-cmake --config Release
 ```
 
 CMake 生成器与架构参数按本机 Visual Studio 版本调整；可执行文件默认输出到 `build-cmake\Release\winperf.exe`。
+
+### 打包三架构发布产物
+
+```powershell
+pwsh -File .\scripts\package-release.ps1 -Version 1.0.0
+```
+
+脚本会依次编译 x64、x86、ARM64 的 Release 版本，在 `artifacts\release` 生成每个架构的单文件 exe、zip（含 `README.md` 和 `LICENSE`）以及 `SHA256SUMS.txt`。在 ARM64 主机上交叉编译 x64/x86 需要安装对应的 MSVC 工具链；在 x64 主机上交叉编译 ARM64 同理。
 
 ## 快速开始
 
@@ -157,6 +183,7 @@ pwsh -File .\scripts\verify.ps1
 - 需要对应进程句柄权限（`PROCESS_SET_INFORMATION`、`PROCESS_SET_QUOTA` 等）；受保护进程、反作弊保护进程或更高完整性级别进程可能拒绝修改。
 - 同时设置 `--affinity` 与 `--cpu-sets` 时，硬亲和性优先；二者冲突时 CPU Sets 不会越过亲和性掩码。
 - 本工具只在**处理器组 0**内设置亲和性和 CPU Sets；超过 64 个逻辑处理器的系统需要 CPU Set Masks 等扩展。
+- x86（32 位）构建的亲和性掩码只能覆盖处理器组 0 的前 32 个逻辑 CPU；逻辑 CPU 更多的机器请使用 x64/ARM64 构建。
 
 ## 范围与安全边界
 
@@ -215,6 +242,7 @@ winperf worker <cpu|memory|latency> [内部工作负载选项]
 │   ├── common.*              # 控制台、字符串、JSON 辅助
 │   └── main.cpp              # CLI 入口
 ├── scripts/verify.ps1        # 自动验证脚本
+├── scripts/package-release.ps1 # 三架构 Release 打包脚本
 ├── docs/                     # 真实运行样例
 └── README.md
 ```

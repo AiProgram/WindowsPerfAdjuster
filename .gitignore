@@ -1,6 +1,7 @@
 # Build output
 /build/
 /build-*/
+/artifacts/
 /out/
 /cmake-build-*/
 .vs/

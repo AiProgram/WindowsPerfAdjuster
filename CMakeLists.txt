@@ -24,6 +24,7 @@ target_compile_definitions(winperf PRIVATE
 
 if(MSVC)
     target_compile_options(winperf PRIVATE /W4 /utf-8 /EHsc)
+    set_property(TARGET winperf PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
 if(WIN32)

@@ -220,7 +220,9 @@ int runApplyCommand(const std::vector<std::wstring>& args) {
             pid = parsePid(value);
             hasPid = true;
         } else if (takeOption(args, i, L"--affinity", value)) {
-            affinityIndices = parseIndexList(value, static_cast<int>(activeCpuCountGroup(0)), L"--affinity");
+            const int maskBits = static_cast<int>(sizeof(DWORD_PTR) * 8);
+            const int maxCpu = std::min<int>(static_cast<int>(activeCpuCountGroup(0)), maskBits);
+            affinityIndices = parseIndexList(value, maxCpu, L"--affinity");
             hasAffinity = true;
         } else if (takeOption(args, i, L"--priority", value)) {
             if (!parsePriorityClass(value, newPriority)) {
