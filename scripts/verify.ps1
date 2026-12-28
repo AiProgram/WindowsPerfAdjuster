@@ -2,7 +2,8 @@
 param(
     [switch]$SkipBuild,
     [double]$Seconds = 2.0,
-    [switch]$SkipPolicies
+    [switch]$SkipPolicies,
+    [switch]$SkipProcessGroups
 )
 
 $ErrorActionPreference = 'Stop'
@@ -110,4 +111,9 @@ Write-Host "`nAll verification checks passed. Report: $reportPath" -ForegroundCo
 if (-not $SkipPolicies) {
     & (Join-Path $root 'scripts\verify-policies.ps1')
     if ($LASTEXITCODE -ne 0) { throw "Policy verification failed with exit code $LASTEXITCODE" }
+}
+
+if (-not $SkipProcessGroups) {
+    & (Join-Path $root 'scripts\verify-process-groups.ps1')
+    if ($LASTEXITCODE -ne 0) { throw "Process-group verification failed with exit code $LASTEXITCODE" }
 }

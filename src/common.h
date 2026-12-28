@@ -19,7 +19,7 @@
 
 namespace wp {
 
-inline constexpr const wchar_t* kVersionText = L"1.2.0";
+inline constexpr const wchar_t* kVersionText = L"1.3.0";
 
 std::string toUtf8(const std::wstring& text);
 std::wstring fromUtf8(const std::string& text);

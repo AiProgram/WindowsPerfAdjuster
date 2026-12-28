@@ -53,6 +53,9 @@ bool isArm64Host();
 
 Handle openProcess(DWORD pid, DWORD access);
 std::wstring processImagePath(DWORD pid);
+std::wstring processImagePath(HANDLE process);
+// Raw process creation FILETIME (100 ns ticks since 1601).
+uint64_t processCreationTime(HANDLE process);
 
 struct AffinityInfo {
     uint64_t processMask = 0;

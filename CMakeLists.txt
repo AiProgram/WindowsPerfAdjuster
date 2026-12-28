@@ -9,6 +9,7 @@ add_executable(winperf
     src/worker.cpp
     src/demos.cpp
     src/manage.cpp
+    src/process_group.cpp
     src/json.cpp
     src/registry.cpp
     src/policy_catalog.cpp

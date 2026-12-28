@@ -82,12 +82,33 @@ Handle openProcess(DWORD pid, DWORD access) {
 std::wstring processImagePath(DWORD pid) {
     DWORD access = PROCESS_QUERY_LIMITED_INFORMATION;
     Handle process = openProcess(pid, access);
+    return processImagePath(process.get());
+}
+
+std::wstring processImagePath(HANDLE process) {
     std::vector<wchar_t> buffer(1024);
-    DWORD size = static_cast<DWORD>(buffer.size());
-    if (!QueryFullProcessImageNameW(process.get(), 0, buffer.data(), &size)) {
-        throwLastError(L"QueryFullProcessImageNameW");
+    for (;;) {
+        DWORD size = static_cast<DWORD>(buffer.size());
+        if (QueryFullProcessImageNameW(process, 0, buffer.data(), &size)) {
+            return std::wstring(buffer.data(), size);
+        }
+        const DWORD error = GetLastError();
+        if (error != ERROR_INSUFFICIENT_BUFFER) {
+            throwWin32(L"QueryFullProcessImageNameW", error);
+        }
+        buffer.resize(buffer.size() * 2);
     }
-    return std::wstring(buffer.data(), size);
+}
+
+uint64_t processCreationTime(HANDLE process) {
+    FILETIME creation{};
+    FILETIME exit{};
+    FILETIME kernel{};
+    FILETIME user{};
+    if (!GetProcessTimes(process, &creation, &exit, &kernel, &user)) {
+        throwLastError(L"GetProcessTimes");
+    }
+    return fileTimeToU64(creation);
 }
 
 AffinityInfo getAffinity(HANDLE process) {

@@ -3,7 +3,7 @@
 一个用 **C++17 + 公开 Win32 API** 实现的 Windows 进程性能调优命令行演示。它参考《Windows 第三方应用官方性能配置管控机制研究报告》，同时覆盖报告中的两类合规路径：
 
 - **类别 A（v1.1.0 引入，v1.2.0 扩展）**：Edge、Chrome、Firefox、VS Code、OneDrive、Zoom 自己解释执行的官方策略；由 `winperf policy` 管理。
-- **类别 B**：外部工具通过 Windows 公开 API 调整其他进程，用真实进程和可重复的对照实验展示：
+- **类别 B（v1.3.0 增加多进程目标选择）**：外部工具通过 Windows 公开 API 调整其他进程；`apply` / `inspect` 既支持单个 PID，也能按映像名或进程树对多进程应用的一批现有进程统一操作。对照实验展示：
 
 - CPU 亲和度如何把高负载应用的 CPU 使用量压到指定核心数；
 - CPU Sets、优先级、Job Objects、动态亲和度限幅各自能做什么、边界在哪里；
@@ -23,6 +23,8 @@ GitHub Release：[v1.2.0](https://github.com/AiProgram/WindowsPerfAdjuster/relea
 | Windows ARM64 | [winperf-v1.2.0-windows-arm64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-arm64.exe) | [winperf-v1.2.0-windows-arm64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-arm64.zip) |
 
 发布文件为 Release 构建，静态链接 C 运行时（`/MT`），三个架构的 PE 依赖只有 Windows 系统库 `KERNEL32.dll` 与 `ADVAPI32.dll`，无需安装 Visual C++ Redistributable。下载后请核对 Release 附带的 `SHA256SUMS.txt`。
+
+> 上表是当前已发布的 **v1.2.0**，不含下面新增的 `--app` / `--include-descendants` 多进程功能。该功能属于 **v1.3.0 源码**，请按“构建”一节自行编译；对应的 v1.3.0 发布包不在本 README 的下载表中。
 
 ## 类别 A：官方厂商策略（v1.1.0 引入，v1.2.0 扩展）
 
@@ -86,7 +88,7 @@ GitHub Release：[v1.2.0](https://github.com/AiProgram/WindowsPerfAdjuster/relea
 
 ## 类别 B 运行时实验：实测结果
 
-以下数据来自 `docs/sample-report.json`，在 6 个逻辑 CPU 的单处理器组 ARM64 虚拟机上默认参数运行。**CPU 百分比是目标进程占整机总 CPU 的比例**，核数由目标进程 CPU 时间 / 墙钟时间计算；其他机器上绝对值会变化，但对照关系可复现。
+以下数据来自 `docs/sample-report.json`，在 6 个逻辑 CPU 的单处理器组 ARM64 虚拟机上用 v1.2.0 默认参数采集（v1.3.0 只新增多进程目标选择，未改动实验）；**CPU 百分比是目标进程占整机总 CPU 的比例**，核数由目标进程 CPU 时间 / 墙钟时间计算；其他机器上绝对值会变化，但对照关系可复现。
 
 | 演示 | Win32 机制 | 基线 | 调整后 | 实测变化或观察 |
 |---|---|---:|---:|---|
@@ -139,7 +141,7 @@ CMake 生成器与架构参数按本机 Visual Studio 版本调整；可执行�
 ### 打包三架构发布产物
 
 ```powershell
-pwsh -File .\scripts\package-release.ps1 -Version 1.2.0
+pwsh -File .\scripts\package-release.ps1 -Version 1.3.0
 ```
 
 脚本会依次编译 x64、x86、ARM64 的 Release 版本，在 `artifacts\release` 生成每个架构的单文件 exe、zip（含 `README.md` 和 `LICENSE`）以及 `SHA256SUMS.txt`。在 ARM64 主机上交叉编译 x64/x86 需要安装对应的 MSVC 工具链；在 x64 主机上交叉编译 ARM64 同理。
@@ -159,11 +161,11 @@ pwsh -File .\scripts\package-release.ps1 -Version 1.2.0
 # 4) 类别 A 安全演示：模拟应用六类官方策略、读回并回滚，不触碰真实策略
 .\build\winperf.exe policy demo
 
-# 5) 自动化回归：构建、运行全部类别 B 演示、校验阈值，再运行类别 A 策略测试
+# 5) 自动化回归：构建、运行全部类别 B 演示、校验阈值，再运行类别 A 策略测试和多进程测试
 pwsh -File .\scripts\verify.ps1
 ```
 
-`verify.ps1` 默认会让全部类别 B 演示运行一遍（约 35 秒），断言结果写入 `build\verify-report.json`，然后调用 `scripts/verify-policies.ps1` 用模拟注册表和临时 Firefox 目录验证类别 A 的 82 项策略断言；可加 `-SkipPolicies` 只跑运行时实验。类别 A 断言覆盖 Edge 休眠超时的格式归一化与拒绝规则、Chrome Memory Saver 三档及 on/off/user、详细解释字段、推荐模式限制、OneDrive 冲突和 Firefox 合并/字节级回滚等。类别 B 检查确定性行为（API 读回、硬限制后的核数、Job 容差、动态限幅跟踪、内存修剪后的重新缺页）以及优先级实验的方向性改善；在负载很重的机器上，计时类阈值可能需要更大容差。
+`verify.ps1` 默认会让全部类别 B 演示运行一遍（约 35 秒），断言结果写入 `build\verify-report.json`，然后调用 `scripts/verify-policies.ps1` 用模拟注册表和临时 Firefox 目录验证类别 A 的 82 项策略断言，最后调用 `scripts/verify-process-groups.ps1` 用临时工作进程验证多进程目标的 42 项断言；可加 `-SkipPolicies` 或 `-SkipProcessGroups` 跳过对应部分。类别 A 断言覆盖 Edge 休眠超时的格式归一化与拒绝规则、Chrome Memory Saver 三档及 on/off/user、详细解释字段、推荐模式限制、OneDrive 冲突和 Firefox 合并/字节级回滚等。多进程断言覆盖参数互斥/非法映像名、大小写与 `.exe` 归一化、精确匹配且不误伤相似名称、批量设置与恢复的逐进程读回、未指定操作保持不变，以及 `--include-descendants` 跨不同映像名的父子进程。类别 B 检查确定性行为（API 读回、硬限制后的核数、Job 容差、动态限幅跟踪、内存修剪后的重新缺页）以及优先级实验的方向性改善；在负载很重的机器上，计时类阈值可能需要更大容差。
 
 ## 类别 B 运行时演示说明
 
@@ -212,9 +214,70 @@ pwsh -File .\scripts\verify.ps1
 - 结果：API 成功读回 `execution-speed=on`，但在接入电源的虚拟机上，忙等进程的 CPU 使用基本不变。
 - 结论：它依赖电源模式、电池/散热和系统调度策略，效果不保证。不能用它冒充 CPU 限幅器，也不应使用未公开的 EcoQoS 字段。
 
+## 多进程应用统一设置（v1.3.0）
+
+Chrome、Edge 等浏览器会拆出浏览器主进程、GPU、网络、实用工具和多个渲染/扩展进程；每个进程都有自己的优先级、亲和性、CPU Sets、内存优先级与节流状态。只改其中一个 PID，其他进程仍按原状态运行。v1.3.0 给 `apply` 和 `inspect` 增加了两种目标选择方式，对同一批进程应用完全相同的操作：
+
+| 目标选择 | 选中的进程 | 适合场景 |
+|---|---|---|
+| `--pid <PID>`（默认单进程） | 只选该 PID；不加下面的开关时行为与旧版完全一致 | 已知单个 PID |
+| `--app <映像名>` | 按**可执行文件名精确匹配**当前所有可见进程，选中全部同名根进程 | Chrome 这类主进程和子进程都运行同名 `chrome.exe` 的应用 |
+| `--pid <PID> --include-descendants` | 该 PID 及其全部后代，即使后代是可执行文件名不同的助手进程 | 只调整某一个应用实例（推荐先找到主进程 PID） |
+| `--app <映像名> --include-descendants` | 所有同名根进程及其全部后代，可跨不同映像名 | 同名主进程加上独立命名的 helper 一起设置 |
+
+`--pid` 与 `--app` 二选一，不能同时给出。`--app` 规则：
+
+- 只接受可执行文件名，不区分大小写，可省略 `.exe`：`chrome`、`chrome.exe`、`CHROME.EXE` 等价；`msedge`、`Code`、`firefox` 同理。
+- 是**精确等于**，不是子串或通配符：`--app chrome` 不会命中 `chrome_proxy.exe`，也不会命中 `chromedriver.exe`。路径、`*`、`?` 等一律报错。
+- 匹配的是映像名，不看命令行、窗口标题、安装目录或用户配置。`--app chrome` 会覆盖调用者能看到的**所有用户会话和所有实例**的同名 `chrome.exe`；只想处理一个实例时，找它的浏览器主进程用 `--pid <PID> --include-descendants`。
+- 不带 `--include-descendants` 时只处理直接匹配项；带上后才沿父子关系把整个后代树加入同一批目标。后代可能有 `conhost.exe`、外部工具等非应用核心进程，范围更广，建议先用 `inspect` 查看。
+
+### Chrome 示例
+
+```powershell
+# 1) 只读盘点：当前所有 Chrome 进程及其现有优先级、亲和性、CPU Sets、节流与内存状态
+.\build\winperf.exe inspect --app chrome
+
+# 2) 统一设置所有当前 chrome.exe 为 CPU 0-1、Below Normal（任一操作可省略或组合）
+.\build\winperf.exe apply --app chrome --affinity 0-1 --priority below-normal
+
+# 3) 若 Chrome 还启动了不同文件名的 helper，用后代扩展一起设置；先 inspect 审阅范围
+.\build\winperf.exe inspect --app chrome --include-descendants
+.\build\winperf.exe apply --app chrome --include-descendants --affinity 0-1 --priority below-normal
+
+# 4) 只针对一个已打开的实例：假设其浏览器主进程 PID 为 1234
+.\build\winperf.exe apply --pid 1234 --include-descendants --affinity 0-1 --priority below-normal
+
+# 5) 同一批操作也支持 CPU Sets、节流、内存优先级与工作集修剪
+.\build\winperf.exe apply --app chrome --cpu-sets 0,1 --throttle on --memory-priority low
+
+# 6) 批量恢复其中可逆的设置（未给出的操作保持原值，不会自动恢复成某个默认值）
+.\build\winperf.exe apply --app chrome --cpu-sets-clear --throttle off --memory-priority normal --priority normal
+```
+
+### 执行语义、输出与退出码
+
+1. **一次快照**：先调用 `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` 获取进程快照，按映像名或父 PID 选出目标并去重，再逐进程处理。`inspect` 是只读的，同样可列出一批目标。
+2. **统一操作**：多进程 `apply` 对所有目标执行同一组参数，不把参数拆分给不同进程。每个进程仍分别用 API 读取、修改、读回验证，输出保留每个进程的目标路径、PID、修改前后值与“读回确认”。
+3. **尽力而为而非事务**：某个进程打不开（例如受保护、更高完整性、已退出）或某项操作失败时，记录 `失败: PID ...`，**继续处理其余进程**，最后打印 `汇总: 共 N 个进程，成功 S 个，失败 F 个。`。它不是跨进程原子操作，也不会回滚已成功的进程；单进程中若前几项已写入、后续一项失败，前几项也可能保留。
+4. **退出码**：全部目标成功为 `0`；存在任一失败、没有匹配进程或参数/目标错误为非零（`1`）；没有给出任何操作为 `2`（同时打印帮助）。脚本可依赖退出码判断是否需要重试或人工检查。
+5. **PID 复用防护**：批量目标在快照时尽量记录进程创建时间；真正修改前重新打开并核对创建时间与映像名，若 PID 已退出或已被复用则跳过该目标并记为失败，不会误改新进程。
+6. **只在处理器组 0**：所有原有 `apply` 边界不变：亲和性/CPU Sets 只覆盖处理器组 0；x86 构建的硬亲和性掩码只能覆盖组 0 前 32 个逻辑 CPU；拒绝 Realtime；权限不足时对应进程失败。
+
+### 为什么不是“永久规则”
+
+这是类别 B 的外部运行时调度操作，不是应用自己的持久配置。一次调用只覆盖**快照时已经存在**的进程：
+
+- 不驻留、不监控、不自动追赶操作期间或之后新创建的渲染器/助手进程；应用重启、窗口重开或新标签页产生的新进程可能回到默认状态，需要重新执行。
+- 新的 Windows 进程可能继承部分调度属性，但继承规则依属性、父进程和启动方式而异，浏览器也可能主动重置；本工具不承诺新进程自动保持相同设置。
+- 优先级、亲和性等是应用外部强制施加的约束，可能影响性能、兼容性、耗电或安全性，也可能被应用重新设置。只在有明确目标时使用，并逐进程核对结果。
+- 若目标是让 Chrome/Edge 长期少占后台资源，应优先使用应用官方策略（类别 A）：`winperf policy apply --app chrome --chrome-memory-saver maximum`、`--app edge --edge-sleep-timeout 5m` 等；这些由应用自己解释并在重启后仍生效。类别 B 的多进程批量设置更适合短时、可回读、可恢复的例外，例如把某个浏览器的全部当前进程临时压到指定核心/较低优先级。
+
+自动化验证使用三个同名临时工作进程和一个相似名称诱饵验证精确匹配、五项操作全部读回、诱饵未变、批量恢复；再以临时宿主加两个不同文件名的子工作进程验证 `--pid --include-descendants` 跨映像名生效且未加开关时只改根进程。脚本自身不写入任何真实应用策略。
+
 ## 手动查看与调整进程
 
-`apply` 和 `inspect` 用于演示对已有进程的操作，每项修改都用 API 读回验证。
+`apply` 和 `inspect` 用于对已有进程操作，每项修改都用 API 读回验证。下面的单 PID 用法保持原样；批量目标见上一节。
 
 ```powershell
 # 查看某个进程的优先级、亲和性、默认 CPU Sets、内存优先级、节流状态、工作集和 CPU 时间
@@ -250,6 +313,7 @@ pwsh -File .\scripts\verify.ps1
 - 同时设置 `--affinity` 与 `--cpu-sets` 时，硬亲和性优先；二者冲突时 CPU Sets 不会越过亲和性掩码。
 - 本工具只在**处理器组 0**内设置亲和性和 CPU Sets；超过 64 个逻辑处理器的系统需要 CPU Set Masks 等扩展。
 - x86（32 位）构建的亲和性掩码只能覆盖处理器组 0 的前 32 个逻辑 CPU；逻辑 CPU 更多的机器请使用 x64/ARM64 构建。
+- 多进程 `apply` 是一次快照上的尽力批量操作，不是事务、不驻留、不会自动回滚已成功项；完整语义见“多进程应用统一设置（v1.3.0）”。
 
 ## 范围与安全边界
 
@@ -271,8 +335,9 @@ pwsh -File .\scripts\verify.ps1
 
 ```text
 winperf info
-winperf inspect --pid <PID>
-winperf apply --pid <PID> [--affinity ...] [--priority ...] [--cpu-sets ... | --cpu-sets-clear]
+winperf inspect (--pid <PID> | --app <映像名>) [--include-descendants]
+winperf apply (--pid <PID> | --app <映像名>) [--include-descendants]
+               [--affinity ...] [--priority ...] [--cpu-sets ... | --cpu-sets-clear]
                [--throttle on|off] [--memory-priority ...] [--trim-working-set]
 winperf demo <affinity|cpusets|job|limiter|priority|memory|power|all> [选项]
 winperf policy <list|profiles|show|apply|rollback|demo> [选项]
@@ -309,7 +374,8 @@ winperf worker <cpu|memory|latency> [内部工作负载选项]
 │   ├── child_process.*       # 工作进程与管道协议
 │   ├── worker.*              # CPU / 内存 / 延迟工作负载
 │   ├── demos.*               # 7 个对照实验与 JSON 报告
-│   ├── manage.*              # apply / inspect / info
+│   ├── manage.*              # apply / inspect / info、批量逐进程应用与汇总
+│   ├── process_group.*       # 进程快照、--app 精确匹配、后代树展开与 PID 复用校验
 │   ├── policy_catalog.*      # 类别 A 策略目录、值校验、应用探测
 │   ├── policy.*              # policy list/profiles/show/apply/rollback/demo
 │   ├── registry.*            # 注册表读写、备份、模拟注册表后端
@@ -318,6 +384,7 @@ winperf worker <cpu|memory|latency> [内部工作负载选项]
 │   └── main.cpp              # CLI 入口
 ├── scripts/verify.ps1        # 自动验证脚本
 ├── scripts/verify-policies.ps1 # 类别 A 策略自动验证（模拟注册表 + 临时文件）
+├── scripts/verify-process-groups.ps1 # 多进程目标、批量读回与进程树自动验证（临时工作进程）
 ├── scripts/package-release.ps1 # 三架构 Release 打包脚本
 ├── docs/policies.md          # 类别 A 策略、CLI 选项与边界详解
 ├── docs/                     # 真实运行样例
@@ -338,6 +405,8 @@ winperf worker <cpu|memory|latency> [内部工作负载选项]
 - Job Objects：<https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects>
 - Job CPU 速率控制结构：<https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_cpu_rate_control_information>
 - `SetProcessWorkingSetSize`：<https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-setprocessworkingsetsize>
+- `CreateToolhelp32Snapshot` / `PROCESSENTRY32W`：<https://learn.microsoft.com/en-us/windows/win32/api/tlhelp32/nf-tlhelp32-createtoolhelp32snapshot>
+- `QueryFullProcessImageNameW`：<https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-queryfullprocessimagenamew>
 
 ## 许可证
 

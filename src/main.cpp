@@ -19,10 +19,11 @@ void printHelp() {
     wp::outLine(L"命令:");
     wp::outLine(L"  demo <affinity|cpusets|job|limiter|priority|memory|power|all> [选项]");
     wp::outLine(L"      运行受控对比实验并输出前后指标；demo all 运行全部并汇总。");
-    wp::outLine(L"  apply --pid <PID> [操作...]");
-    wp::outLine(L"      对指定进程设置亲和性、优先级、CPU Sets、电源/内存提示或修剪工作集，");
-    wp::outLine(L"      每项修改都用 API 读回验证。");
-    wp::outLine(L"  inspect --pid <PID>     查看目标进程当前可调状态");
+    wp::outLine(L"  apply (--pid <PID> | --app <映像名>) [--include-descendants] [操作...]");
+    wp::outLine(L"      对单个进程、按映像名匹配的全部进程（如 Chrome 的所有 chrome.exe）或进程树");
+    wp::outLine(L"      统一设置亲和性、优先级、CPU Sets、电源/内存提示或修剪工作集；每项修改用 API 读回验证。");
+    wp::outLine(L"  inspect (--pid <PID> | --app <映像名>) [--include-descendants]");
+    wp::outLine(L"      查看单个进程或多进程目标当前的优先级、亲和性、CPU Sets、节流与内存状态");
     wp::outLine(L"  info                    显示当前环境、CPU 拓扑与 CPU Sets");
     wp::outLine(L"  policy <list|profiles|show|apply|rollback|demo>");
     wp::outLine(L"      类别 A 厂商策略：Edge、Chrome、Firefox、VS Code、OneDrive、Zoom 的官方配置；");
@@ -34,6 +35,9 @@ void printHelp() {
     wp::outLine(L"  winperf demo all --json report.json");
     wp::outLine(L"  winperf inspect --pid 1234");
     wp::outLine(L"  winperf apply --pid 1234 --affinity 0 --priority below-normal");
+    wp::outLine(L"  winperf inspect --app chrome");
+    wp::outLine(L"  winperf apply --app chrome --affinity 0-1 --priority below-normal");
+    wp::outLine(L"  winperf apply --app chrome --include-descendants --priority below-normal");
     wp::outLine(L"  winperf policy list --app edge");
     wp::outLine(L"  winperf policy apply --profile edge-savings --scope user --apply");
     wp::outLine(L"  winperf policy demo");
@@ -45,6 +49,8 @@ void printHelp() {
     wp::outLine(L"  * 演示仅在处理器组 0 内设置亲和性/CPU Sets；更多处理器组需使用 CPU Set Masks 扩展。");
     wp::outLine(L"  * demo / apply / inspect 属于类别 B 运行时调优：是外部 API 调度操作，不是应用厂商支持策略，");
     wp::outLine(L"    应作为短时、可回滚的例外使用。");
+    wp::outLine(L"  * apply/inspect 的 --app 与 --include-descendants 只处理一次进程快照；不驻留，不自动设置之后新建的进程。");
+    wp::outLine(L"    批量 apply 逐进程尽力执行：失败项不阻止其余进程，但退出码非零；已成功项不会自动回滚。");
     wp::outLine(L"  * policy 属于类别 A 厂商策略：由应用自己解释执行。真实写入必须显式 --apply，先创建备份并读回验证；");
     wp::outLine(L"    可先用 --simulate-registry 或 --sandbox-registry 做无风险演练。");
     wp::outLine();
