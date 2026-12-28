@@ -124,6 +124,23 @@ std::wstring registryTargetText(RegHive hive, const std::wstring& path, const st
     return std::wstring(regHiveName(hive)) + L"\\" + path + L"\\" + valueName;
 }
 
+std::wstring annotatedRegistryValue(const PolicySpec& spec, const RegValue& value) {
+    const std::wstring shown = registryValueDisplay(value);
+    if (!value.exists) {
+        return shown;
+    }
+    std::wstring canonical;
+    if (spec.type == PolicyValueType::Dword && value.type == REG_DWORD) {
+        canonical = std::to_wstring(dwordFromData(value.data));
+    } else if (spec.type == PolicyValueType::String && (value.type == REG_SZ || value.type == REG_EXPAND_SZ)) {
+        canonical = stringFromData(value.data);
+    } else {
+        return shown;
+    }
+    const std::wstring label = policyValueLabelFor(spec, canonical);
+    return label.empty() ? shown : shown + L" [" + label + L"]";
+}
+
 std::wstring hiveModeJsonName(PolicyHiveMode mode) {
     switch (mode) {
         case PolicyHiveMode::ByScope: return L"by-scope";
@@ -151,9 +168,27 @@ JsonValue policySpecToJson(const PolicySpec& spec) {
     obj.set("values", JsonValue::makeString(toUtf8(policyAllowedValuesText(spec))));
     obj.set("version", JsonValue::makeString(toUtf8(spec.version)));
     obj.set("summary", JsonValue::makeString(toUtf8(spec.summary)));
+    obj.set("behavior", JsonValue::makeString(toUtf8(spec.behavior)));
+    obj.set("caveats", JsonValue::makeString(toUtf8(spec.caveats)));
     obj.set("hiveMode", JsonValue::makeString(toUtf8(hiveModeJsonName(spec.hiveMode))));
     obj.set("supportsRecommended", JsonValue::makeBool(spec.supportsRecommended));
     obj.set("enumValues", makeJsonStringArray(spec.enumValues));
+    JsonValue valueDetails = JsonValue::makeArray();
+    for (size_t i = 0; i < spec.enumValues.size(); ++i) {
+        JsonValue detail = JsonValue::makeObject();
+        detail.set("value", JsonValue::makeString(spec.enumValues[i]));
+        detail.set("label", JsonValue::makeString(i < spec.enumLabels.size() ? toUtf8(spec.enumLabels[i]) : ""));
+        detail.set("detail", JsonValue::makeString(i < spec.enumDetails.size() ? toUtf8(spec.enumDetails[i]) : ""));
+        JsonValue aliases = JsonValue::makeArray();
+        if (i < spec.enumAliases.size()) {
+            for (const std::string& alias : spec.enumAliases[i]) {
+                aliases.push(JsonValue::makeString(alias));
+            }
+        }
+        detail.set("aliases", std::move(aliases));
+        valueDetails.push(std::move(detail));
+    }
+    obj.set("valueDetails", std::move(valueDetails));
     obj.set("registryPath", JsonValue::makeString(spec.registryPath));
     obj.set("recommendedRegistryPath", JsonValue::makeString(spec.recommendedRegistryPath));
     obj.set("docsUrl", JsonValue::makeString(toUtf8(spec.docsUrl)));
@@ -254,9 +289,19 @@ int runPolicyList(const std::vector<std::wstring>& args) {
             if (spec.app != app.id) continue;
             outLine(L"  - " + fromUtf8(spec.name) + L" [" + policyValueTypeName(spec.type) + L"] — " + spec.title +
                     L"（" + spec.version + L"）");
-            outLine(L"      取值: " + policyAllowedValuesText(spec) + L"; 目标: " + policyHiveModeName(spec.hiveMode) +
-                    (spec.supportsRecommended ? L"；支持推荐(Recommended)模式" : L"；仅强制模式"));
-            outLine(L"      " + spec.summary);
+            outLine(L"      功能详解: " + (spec.behavior.empty() ? spec.summary : spec.behavior));
+            for (const std::wstring& detail : spec.enumDetails) {
+                outLine(L"        · " + detail);
+            }
+            outLine(L"      取值: " + policyAllowedValuesText(spec));
+            outLine(L"      目标: " + policyHiveModeName(spec.hiveMode) +
+                    (spec.supportsRecommended ? L"；支持 --mode recommended" : L"；仅强制模式（不支持 --mode recommended）"));
+            if (!spec.caveats.empty()) {
+                outLine(L"      生效边界与代价: " + spec.caveats);
+            }
+            if (!spec.docsUrl.empty()) {
+                outLine(L"      官方文档: " + spec.docsUrl);
+            }
         }
         appsJson.push(policyAppToJson(app));
     }
@@ -544,7 +589,7 @@ int runPolicyShow(const std::vector<std::wstring>& args) {
                     if (!value.exists) continue;
                     configured = true;
                     const std::wstring target = registryTargetText(location.hive, location.path, fromUtf8(spec.name));
-                    outLine(L"      当前: " + target + L" = " + registryValueDisplay(value) + L"（" +
+                    outLine(L"      当前: " + target + L" = " + annotatedRegistryValue(spec, value) + L"（" +
                             registryTypeName(value.type) + L"，" +
                             (location.mode == L"recommended" ? L"Recommended/用户可覆盖" : L"Mandatory/强制") + L"）");
                     JsonValue loc = JsonValue::makeObject();
@@ -861,12 +906,20 @@ std::wstring createBackupDirectory(const std::wstring& requested) {
 namespace {
 
 void printPolicyApplyHelp() {
-    outLine(L"用法: winperf policy apply [--profile <id>]... [--set <app.Policy=value>]... [选项]");
+    outLine(L"用法: winperf policy apply [--profile <id>]... [--set <app.Policy=value>]... [便捷参数...] [选项]");
     outLine(L"应用厂商策略；默认只显示计划（DRY-RUN），必须显式加 --apply 才会写入。");
+    outLine(L"参数详解: winperf policy list --app <edge|chrome|firefox|vscode|onedrive|zoom> 会逐项解释功能、取值与代价。");
     outLine(L"选择策略:");
     outLine(L"  --profile <id>            预设配置档，可重复；见 winperf policy profiles");
     outLine(L"  --app <应用>              不带 --profile/--set 时使用该应用的默认配置档（edge/chrome/firefox/vscode/onedrive/zoom）");
     outLine(L"  --set <app.Policy=value>  逐项设置任意策略，可重复；后出现的值覆盖配置档。value 可用 unset 表示移除");
+    outLine(L"  --edge-sleep-timeout <时间>  仅 Edge：设 SleepingTabsTimeout，后台标签页空闲多久后自动休眠。");
+    outLine(L"                           允许 30s、5m、15m、30m、1h、2h、3h、6h、12h 或对应官方秒数 30/300/900/1800/3600/7200/10800/21600/43200；");
+    outLine(L"                           也接受 min/小时 等单位。单独使用时只写超时（不自动开启休眠）；配 --app edge 会叠加默认配置档。");
+    outLine(L"  --chrome-memory-saver <档位> 仅 Chrome：moderate=中度节省(0)、balanced=平衡(1)、maximum=最大节省(2)，");
+    outLine(L"                           三档都会同时启用 Memory Saver（HighEfficiencyModeEnabled=1）并写 MemorySaverModeSavings；");
+    outLine(L"                           on=只启用且保留已有/未配置挡位，off=关闭并清除挡位，user=移除两项、恢复 Chrome 用户控制。");
+    outLine(L"                           便捷参数先于 --set 生效；同一命令后面的 --set 可再覆盖具体策略。");
     outLine(L"范围与模式:");
     outLine(L"  --scope <user|machine>    注册表范围，默认 user(HKCU)；machine 写入 HKLM，通常需要管理员权限。");
     outLine(L"                            OneDrive 部分策略固定 HKCU/HKLM，显式 scope 冲突会报错；Firefox 文件策略忽略该选项。");
@@ -882,13 +935,18 @@ void printPolicyApplyHelp() {
     outLine(L"  --json <路径>             写出计划/结果的 JSON 报告");
     outLine(L"示例:");
     outLine(L"  winperf policy apply --app edge --scope user");
+    outLine(L"  winperf policy apply --app edge --edge-sleep-timeout 5m --scope user --apply");
+    outLine(L"  winperf policy apply --profile edge-savings --edge-sleep-timeout 30m --scope user --mode recommended --apply");
     outLine(L"  winperf policy apply --profile edge-savings --scope user --apply");
+    outLine(L"  winperf policy apply --app chrome --chrome-memory-saver maximum --scope user --apply");
+    outLine(L"  winperf policy apply --profile chrome-low-background --chrome-memory-saver moderate --scope user --apply");
     outLine(L"  winperf policy apply --profile chrome-low-background --set chrome.HardwareAccelerationModeEnabled=0 --scope user --apply");
     outLine(L"  winperf policy apply --profile vscode-managed --set vscode.UpdateMode=start --scope user --apply");
     outLine(L"  winperf policy apply --profile firefox-low-overhead --firefox-dir \"C:\\Program Files\\Mozilla Firefox\" --apply");
     outLine(L"  winperf policy apply --profile onedrive-fixed --set onedrive.UploadBandwidthLimit=2048 --apply");
     outLine(L"  winperf policy apply --profile zoom-bandwidth --set zoom.BandwidthLimitUp=2000 --set zoom.BandwidthLimitDown=2000 --apply");
     outLine(L"  winperf policy apply --profile edge-savings --sandbox-registry Software\\WindowsPerfAdjuster\\Demo --apply");
+    outLine(L"  winperf policy list --app firefox   # 查看每个 Firefox 参数到底控制什么、true/false 分别意味着什么");
 }
 
 int runPolicyApply(const std::vector<std::wstring>& args) {
@@ -896,6 +954,10 @@ int runPolicyApply(const std::vector<std::wstring>& args) {
     bool appSpecified = false;
     std::vector<std::wstring> profileIds;
     std::vector<std::wstring> setSpecs;
+    std::wstring edgeSleepOption;
+    bool edgeSleepSpecified = false;
+    std::wstring chromeMemoryOption;
+    bool chromeMemorySpecified = false;
     std::string scope = "user";
     bool scopeSpecified = false;
     std::string mode = "mandatory";
@@ -918,6 +980,12 @@ int runPolicyApply(const std::vector<std::wstring>& args) {
             profileIds.push_back(value);
         } else if (takeOption(args, i, L"--set", value)) {
             setSpecs.push_back(value);
+        } else if (takeOption(args, i, L"--edge-sleep-timeout", value)) {
+            edgeSleepOption = value;
+            edgeSleepSpecified = true;
+        } else if (takeOption(args, i, L"--chrome-memory-saver", value)) {
+            chromeMemoryOption = value;
+            chromeMemorySpecified = true;
         } else if (takeOption(args, i, L"--app", value)) {
             app = parseAppFilter(value, false);
             appSpecified = true;
@@ -956,15 +1024,18 @@ int runPolicyApply(const std::vector<std::wstring>& args) {
     if (apply && dryRunFlag) {
         fail(L"--apply 与 --dry-run 不能同时使用");
     }
+    const bool hasDedicatedOption = edgeSleepSpecified || chromeMemorySpecified;
     if (profileIds.empty() && setSpecs.empty()) {
-        if (!appSpecified) {
+        if (!appSpecified && !hasDedicatedOption) {
             fail(L"policy apply 需要 --profile、--set 或 --app（使用该应用默认配置档）");
         }
-        const std::string defaultProfile = defaultProfileForApp(app);
-        if (defaultProfile.empty()) {
-            fail(L"应用没有默认配置档: " + fromUtf8(app));
+        if (appSpecified) {
+            const std::string defaultProfile = defaultProfileForApp(app);
+            if (defaultProfile.empty()) {
+                fail(L"应用没有默认配置档: " + fromUtf8(app));
+            }
+            profileIds.push_back(fromUtf8(defaultProfile));
         }
-        profileIds.push_back(fromUtf8(defaultProfile));
     }
 
     std::vector<SelectedPolicy> selected;
@@ -1002,6 +1073,45 @@ int runPolicyApply(const std::vector<std::wstring>& args) {
                      L"." + fromUtf8(setting.policy));
             }
             addSelected(*spec, fromUtf8(setting.value), L"profile:" + fromUtf8(profile->id));
+        }
+    }
+
+    if (edgeSleepSpecified) {
+        if (appSpecified && app != "edge") {
+            fail(L"--edge-sleep-timeout 仅适用于 Edge，与 --app " + fromUtf8(app) + L" 不匹配");
+        }
+        const PolicySpec* spec = findPolicySpec("edge", "SleepingTabsTimeout");
+        if (spec == nullptr) {
+            fail(L"内部错误：策略目录缺少 edge.SleepingTabsTimeout");
+        }
+        addSelected(*spec, edgeSleepOption, L"--edge-sleep-timeout");
+    }
+
+    if (chromeMemorySpecified) {
+        if (appSpecified && app != "chrome") {
+            fail(L"--chrome-memory-saver 仅适用于 Chrome，与 --app " + fromUtf8(app) + L" 不匹配");
+        }
+        const PolicySpec* enabledSpec = findPolicySpec("chrome", "HighEfficiencyModeEnabled");
+        const PolicySpec* savingsSpec = findPolicySpec("chrome", "MemorySaverModeSavings");
+        if (enabledSpec == nullptr || savingsSpec == nullptr) {
+            fail(L"内部错误：策略目录缺少 Chrome Memory Saver 策略");
+        }
+        const std::string choice = lowerAscii(toUtf8(trim(chromeMemoryOption)));
+        if (choice == "moderate" || choice == "balanced" || choice == "maximum") {
+            const wchar_t* savings = choice == "moderate" ? L"0" : (choice == "balanced" ? L"1" : L"2");
+            addSelected(*enabledSpec, L"1", L"--chrome-memory-saver");
+            addSelected(*savingsSpec, savings, L"--chrome-memory-saver");
+        } else if (choice == "on" || choice == "enable" || choice == "enabled") {
+            addSelected(*enabledSpec, L"1", L"--chrome-memory-saver");
+        } else if (choice == "off" || choice == "disable" || choice == "disabled") {
+            addSelected(*enabledSpec, L"0", L"--chrome-memory-saver");
+            addSelected(*savingsSpec, L"unset", L"--chrome-memory-saver");
+        } else if (choice == "user" || choice == "default" || choice == "auto" || choice == "unset") {
+            addSelected(*enabledSpec, L"unset", L"--chrome-memory-saver");
+            addSelected(*savingsSpec, L"unset", L"--chrome-memory-saver");
+        } else {
+            fail(L"--chrome-memory-saver 的档位无效: " + chromeMemoryOption +
+                 L"；可用: moderate、balanced、maximum（启用并设置挡位），on（仅启用），off（关闭并清除挡位），user（移除两项、恢复用户控制）");
         }
     }
 
@@ -1192,7 +1302,7 @@ int runPolicyApply(const std::vector<std::wstring>& args) {
         const ApplyAction& action = actions[i];
         const PolicySpec& spec = *action.selected.spec;
         outLine(L"  [" + std::to_wstring(i + 1) + L"] " + fromUtf8(spec.app) + L"." + fromUtf8(spec.name) + L" = " +
-                policyValueText(spec, action.selected.value));
+                policyValueDisplay(spec, action.selected.value));
         if (action.target.isFile) {
             outLine(L"      目标: " + action.target.filePath + L" → policies." + fromUtf8(spec.name) + L"（JSON boolean）");
         } else {
@@ -1406,7 +1516,7 @@ int runPolicyApply(const std::vector<std::wstring>& args) {
     for (size_t i = 0; i < actions.size(); ++i) {
         outLine(L"  [" + std::to_wstring(i + 1) + L"] 已应用并读回验证: " + fromUtf8(actions[i].selected.spec->app) +
                 L"." + fromUtf8(actions[i].selected.spec->name) + L" = " +
-                policyValueText(*actions[i].selected.spec, actions[i].selected.value));
+                policyValueDisplay(*actions[i].selected.spec, actions[i].selected.value));
     }
     outLine(L"备份清单: " + manifestPath);
     outLine(L"回滚命令: winperf policy rollback --backup \"" + backupDir + L"\" --apply");
@@ -1636,7 +1746,7 @@ void printPolicyHelp() {
             L"注册表路径或 policies.json；不是 Process Lasso 式的外部进程压制。");
     outLine();
     outLine(L"用法: winperf policy <list|profiles|show|apply|rollback|demo> [选项]");
-    outLine(L"  list      列出支持的策略、目标位置、版本与预设配置档");
+    outLine(L"  list      列出支持的策略并详解功能、允许值、每个取值的含义、生效边界与代价（可用 --app 筛选）");
     outLine(L"  profiles  列出预设配置档及策略值");
     outLine(L"  show      只读查看已安装应用/当前策略值（支持 --json 与沙箱）");
     outLine(L"  apply     预览或应用策略；默认 DRY-RUN，加 --apply 才写入，支持备份、读回验证与自动回滚");
@@ -1652,8 +1762,11 @@ void printPolicyHelp() {
     outLine();
     outLine(L"示例:");
     outLine(L"  winperf policy list --app edge");
+    outLine(L"  winperf policy list --app firefox");
     outLine(L"  winperf policy show");
     outLine(L"  winperf policy apply --app edge");
+    outLine(L"  winperf policy apply --app edge --edge-sleep-timeout 5m --scope user --apply");
+    outLine(L"  winperf policy apply --app chrome --chrome-memory-saver maximum --scope user --apply");
     outLine(L"  winperf policy apply --profile edge-savings --scope user --apply");
     outLine(L"  winperf policy rollback --backup <备份目录> --apply");
     outLine();

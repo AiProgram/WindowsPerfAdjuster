@@ -2,7 +2,7 @@
 
 一个用 **C++17 + 公开 Win32 API** 实现的 Windows 进程性能调优命令行演示。它参考《Windows 第三方应用官方性能配置管控机制研究报告》，同时覆盖报告中的两类合规路径：
 
-- **类别 A（v1.1.0 新增）**：Edge、Chrome、Firefox、VS Code、OneDrive、Zoom 自己解释执行的官方策略；由 `winperf policy` 管理。
+- **类别 A（v1.1.0 引入，v1.2.0 扩展）**：Edge、Chrome、Firefox、VS Code、OneDrive、Zoom 自己解释执行的官方策略；由 `winperf policy` 管理。
 - **类别 B**：外部工具通过 Windows 公开 API 调整其他进程，用真实进程和可重复的对照实验展示：
 
 - CPU 亲和度如何把高负载应用的 CPU 使用量压到指定核心数；
@@ -14,24 +14,24 @@
 
 ## 下载预编译版本
 
-GitHub Release：[v1.1.0](https://github.com/AiProgram/WindowsPerfAdjuster/releases/tag/v1.1.0)
+GitHub Release：[v1.2.0](https://github.com/AiProgram/WindowsPerfAdjuster/releases/tag/v1.2.0)
 
 | 平台 | 单文件下载 | 压缩包（含 README、LICENSE、docs 文档） |
 |---|---|---|
-| Windows x64 | [winperf-v1.1.0-windows-x64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.1.0/winperf-v1.1.0-windows-x64.exe) | [winperf-v1.1.0-windows-x64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.1.0/winperf-v1.1.0-windows-x64.zip) |
-| Windows x86 | [winperf-v1.1.0-windows-x86.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.1.0/winperf-v1.1.0-windows-x86.exe) | [winperf-v1.1.0-windows-x86.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.1.0/winperf-v1.1.0-windows-x86.zip) |
-| Windows ARM64 | [winperf-v1.1.0-windows-arm64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.1.0/winperf-v1.1.0-windows-arm64.exe) | [winperf-v1.1.0-windows-arm64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.1.0/winperf-v1.1.0-windows-arm64.zip) |
+| Windows x64 | [winperf-v1.2.0-windows-x64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x64.exe) | [winperf-v1.2.0-windows-x64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x64.zip) |
+| Windows x86 | [winperf-v1.2.0-windows-x86.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x86.exe) | [winperf-v1.2.0-windows-x86.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x86.zip) |
+| Windows ARM64 | [winperf-v1.2.0-windows-arm64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-arm64.exe) | [winperf-v1.2.0-windows-arm64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-arm64.zip) |
 
 发布文件为 Release 构建，静态链接 C 运行时（`/MT`），三个架构的 PE 依赖只有 Windows 系统库 `KERNEL32.dll` 与 `ADVAPI32.dll`，无需安装 Visual C++ Redistributable。下载后请核对 Release 附带的 `SHA256SUMS.txt`。
 
-## 类别 A：官方厂商策略（v1.1.0 新增）
+## 类别 A：官方厂商策略（v1.1.0 引入，v1.2.0 扩展）
 
 报告认为，企业长期基线应优先使用应用自己的策略：策略由应用解释，升级和兼容性由厂商维护。`winperf policy` 实现了研究报告中确认有官方文档支撑的以下策略：
 
 | 应用 | 机制 | 支持的策略 | 预设配置档 |
 |---|---|---|---|
-| Microsoft Edge | 注册表策略（GPO/ADMX） | `SleepingTabsEnabled`、`BatterySaverModeAvailability` | `edge-savings` |
-| Google Chrome | 注册表策略（GPO/ADMX） | `BackgroundModeEnabled`、`HardwareAccelerationModeEnabled`、`WindowOcclusionEnabled` | `chrome-low-background` |
+| Microsoft Edge | 注册表策略（GPO/ADMX） | `SleepingTabsEnabled`、`SleepingTabsTimeout`、`BatterySaverModeAvailability` | `edge-savings` |
+| Google Chrome | 注册表策略（GPO/ADMX） | `BackgroundModeEnabled`、`HardwareAccelerationModeEnabled`、`WindowOcclusionEnabled`、`HighEfficiencyModeEnabled`、`MemorySaverModeSavings` | `chrome-low-background` |
 | Mozilla Firefox | `<firefox目录>\distribution\policies.json` | `HardwareAcceleration`、`DisableLaunchOnLogin`、`DisableTelemetry`、`DisableRemoteImprovements`、`NetworkPrediction` | `firefox-low-overhead` |
 | Visual Studio Code | 注册表策略（ADMX） | `UpdateMode`、`TelemetryLevel` | `vscode-managed` |
 | Microsoft OneDrive | 注册表策略（OneDrive.admx） | `EnableAutomaticUploadBandwidthManagement`、`AutomaticUploadBandwidthPercentage`、`UploadBandwidthLimit`、`DownloadBandwidthLimit`、`PreventNetworkTrafficPreUserSignIn` | `onedrive-auto`、`onedrive-percent`、`onedrive-fixed` |
@@ -39,9 +39,9 @@ GitHub Release：[v1.1.0](https://github.com/AiProgram/WindowsPerfAdjuster/relea
 
 要点与边界：
 
-- **Edge**：`SleepingTabsEnabled=1` 开启休眠标签页；`BatterySaverModeAvailability=1` 在带电池且未接电源时启用能量节省。旧的 `EfficiencyMode` 在 Edge 160 已弃用，本工具不再写入。
-- **Chrome**：`BackgroundModeEnabled=0` 关闭最后窗口后的后台模式；`WindowOcclusionEnabled=1` 在窗口被遮挡时暂停绘制；关闭硬件加速可能把负载转移到 CPU，仅作为排障/兼容性选项。Chrome 只有 `BackgroundModeEnabled` 支持 Recommended 模式。
-- **Firefox**：写入官方 `policies.json` 并合并保留已有未知键；修改后重启，在 `about:policies` 验证。默认配置保留硬件加速，避免把所有机器都推向 CPU 渲染。
+- **Edge**：`SleepingTabsEnabled=1` 开启休眠标签页；新增 `SleepingTabsTimeout` 设置后台标签页持续空闲多少秒后才自动休眠，只接受官方 9 档（30 秒、5/15/30 分钟、1/2/3/6/12 小时，REG_DWORD 秒数）。默认配置 `edge-savings` 固定为官方默认 15 分钟（900），可用 `--edge-sleep-timeout 5m` 或 `--set edge.SleepingTabsTimeout=1800` 调整；`BatterySaverModeAvailability=1` 在带电池且未接电源时启用能量节省，旧的 `EfficiencyMode` 已弃用，不再写入。
+- **Chrome**：Memory Saver 由两个官方策略控制：`HighEfficiencyModeEnabled`（0/1，沿用旧策略名）是开关，`MemorySaverModeSavings`（REG_DWORD）是回收强度：`0=Moderate（中度）`、`1=Balanced（平衡）`、`2=Maximum（最大）`。档位只在 Memory Saver 启用时生效；档位越高越积极丢弃不活跃后台标签页以省内存，但重载与网络流量更多，不是固定分钟数或硬上限。默认配置 `chrome-low-background` 启用 Balanced，可用 `--chrome-memory-saver moderate|balanced|maximum|on|off|user` 或 `--set chrome.MemorySaverModeSavings=maximum` 调整。这两项只支持强制模式。`BackgroundModeEnabled=0` 关闭最后窗口后的后台模式；`WindowOcclusionEnabled=1` 在窗口被遮挡时暂停绘制；关闭硬件加速可能把负载转移到 CPU，仅作为排障/兼容性选项。Chrome 只有 `BackgroundModeEnabled` 支持 Recommended 模式。
+- **Firefox**：五个 JSON boolean 是独立开关，不是性能档位：`HardwareAcceleration`（true=保持启用、等同未配置；false=禁用 GPU 加速并锁定，可能增加 CPU 软件渲染负担）；`DisableLaunchOnLogin`（true=移除 Windows 登录自启动并禁止重开，需 Firefox 155+、ESR 暂不支持；false=不干预）；`DisableTelemetry`（true=停止 Firefox 自身遥测收集/本地归档/上传并屏蔽 `about:telemetry`，不影响正常联网；false=保持开启）；`DisableRemoteImprovements`（true=不在版本更新间隔期应用远程配置的性能/稳定性/功能变更，不是关闭浏览器更新；false=允许）；`NetworkPrediction`（false=停止并锁定 HTTP/HTTPS 的 DNS 预取，true=允许；它是域名预解析，不是预加载页面，也不是主要省 CPU 手段）。默认配置保留硬件加速，减少登录自启、遥测、远程变更与推测解析。写入官方 `policies.json` 时合并保留未知键；修改后重启，在 `about:policies` 验证。
 - **VS Code**：`UpdateMode=manual/start/none` 控制更新检查节奏；`TelemetryLevel=off` 等限制产品遥测。TelemetryLevel 不控制扩展自行发送的遥测，也不是 CPU/内存上限。
 - **OneDrive**：官方推荐自动上传带宽管理（HKLM）；固定上下行限制位于 HKCU；自动管理与百分比/固定上传限制冲突，工具会检测已有与新增值并拒绝产生冲突配置。修改后需重启 `OneDrive.exe`。
 - **Zoom**：`BandwidthLimitUp/Down` 是 Kbps 字符串（低于 800 按 800 处理）；网页端带宽限制会覆盖本地限制，除非 `IgnoreBandwidthLimits=1`。限速影响的是网络/画质，不是 CPU。
@@ -54,12 +54,17 @@ GitHub Release：[v1.1.0](https://github.com/AiProgram/WindowsPerfAdjuster/relea
 
 # 查看策略目录与当前真实策略状态（只读）
 .\build\winperf.exe policy list --app edge
+.\build\winperf.exe policy list --app chrome
+.\build\winperf.exe policy list --app firefox
 .\build\winperf.exe policy show --app edge
 .\build\winperf.exe policy profiles
 
 # 默认只打印计划（DRY-RUN），不写入；确认后加 --apply
 .\build\winperf.exe policy apply --app edge --mode recommended
 .\build\winperf.exe policy apply --profile edge-savings --scope user --mode recommended --apply
+.\build\winperf.exe policy apply --app edge --edge-sleep-timeout 5m --scope user --mode recommended --apply
+.\build\winperf.exe policy apply --app chrome --chrome-memory-saver maximum --scope user --apply
+.\build\winperf.exe policy apply --profile chrome-low-background --chrome-memory-saver moderate --scope user --apply
 .\build\winperf.exe policy apply --profile chrome-low-background --set chrome.HardwareAccelerationModeEnabled=0 --scope user --apply
 .\build\winperf.exe policy apply --profile firefox-low-overhead --firefox-dir "C:\Program Files\Mozilla Firefox" --apply
 .\build\winperf.exe policy apply --profile vscode-managed --set vscode.UpdateMode=start --scope user --apply
@@ -77,7 +82,7 @@ GitHub Release：[v1.1.0](https://github.com/AiProgram/WindowsPerfAdjuster/relea
 - `--sandbox-registry <子键>`：在真实 HKCU 下写入 `Software\WindowsPerfAdjuster\<子键>`，不碰真实策略路径；需要该子键以 `Software\WindowsPerfAdjuster\` 开头。
 - `--scope user|machine`（默认 `user`/HKCU）与 `--mode mandatory|recommended`（默认 mandatory）可按需调整；OneDrive 固定限速只写 HKCU，自动管理/登录前流量只写 HKLM；Firefox 文件策略忽略 scope/mode。
 
-完整策略表、全部 CLI 选项、每个应用的可调参数和生效验证方法见 **[docs/policies.md](docs/policies.md)**。真实写入需要对应的 HKCU/HKLM 或 Firefox 安装目录权限；修改后请在 `edge://policy`、`chrome://policy`、`about:policies` 或应用设置中确认最终生效值。
+完整策略表、全部 CLI 选项、每个参数对应的功能与取值代价、覆盖优先级和生效验证方法见 **[docs/policies.md](docs/policies.md)**。`winperf policy list --app <应用>` 也会直接打印功能详解、每个取值的含义、生效边界和官方链接；`--json` 报告提供结构化的 `behavior`、`caveats`、`valueDetails`。真实写入需要对应的 HKCU/HKLM 或 Firefox 安装目录权限；修改后请在 `edge://policy`、`chrome://policy`、`about:policies` 或应用设置中确认最终生效值。
 
 ## 类别 B 运行时实验：实测结果
 
@@ -85,13 +90,13 @@ GitHub Release：[v1.1.0](https://github.com/AiProgram/WindowsPerfAdjuster/relea
 
 | 演示 | Win32 机制 | 基线 | 调整后 | 实测变化或观察 |
 |---|---|---:|---:|---|
-| `affinity` | `SetProcessAffinityMask` 硬亲和性 | 95.3% 总 CPU / 5.72 核 | 16.7% / 1.00 核 | **-82.4%**；绑定到 1 个逻辑 CPU 后，12 个忙等线程也只能用到约 1 核 |
-| `cpusets` | `SetProcessDefaultCpuSets` 软亲和性 | 97.8% / 5.87 核 | 16.3% / 0.98 核 | -83.3%；API 读回默认 CPU Set 为 `{256}`（CPU 0） |
-| `job` | Job Object CPU 速率硬上限 25% | 96.2% / 5.77 核 | 22.8% / 1.37 核 | 配额 1.50 核，本次略低于配额；短采样窗口和调度间隔会带入少量偏差 |
-| `limiter` | 动态切换亲和性掩码（教学式 CPU Limiter） | 98.1% / 5.89 核 | 30.0% / 1.80 核 | 目标 30%（1.80 核），实际 1.80 核 |
-| `priority` | `SetPriorityClass`：后台工作负载 Normal → Idle | 平均批延迟 27.01 ms，p95 121.04 ms，24 批 | 7.10 ms，p95 7.28 ms，125 批 | **-73.7%**；优先级改变竞争时的调度顺序，不提供 CPU 配额 |
-| `memory` | `SetProcessWorkingSetSize(handle, -1, -1)` | 工作集 262 MB | 工作集 0 B | 私有提交仍是 257 MB；重新触页新增 **65,702** 次缺页，工作集回到 256.6 MB，耗时约 259 ms |
-| `power` | `SetProcessInformation(ProcessPowerThrottling)` 执行速度节流 | 97.1% / 5.83 核 | 96.0% / 5.76 核 | API 成功读回 `execution-speed=on`，但 CPU 使用基本不变（-1.2% 为噪声）；它是电源/调度提示而非硬配额 |
+| `affinity` | `SetProcessAffinityMask` 硬亲和性 | 96.9% 总 CPU / 5.81 核 | 16.5% / 0.99 核 | **-83.0%**；绑定到 1 个逻辑 CPU 后，12 个忙等线程也只能用到约 1 核 |
+| `cpusets` | `SetProcessDefaultCpuSets` 软亲和性 | 97.7% / 5.86 核 | 16.6% / 1.00 核 | -83.0%；API 读回默认 CPU Set 为 `{256}`（CPU 0） |
+| `job` | Job Object CPU 速率硬上限 25% | 95.8% / 5.75 核 | 25.1% / 1.51 核 | 配额 1.50 核，本次实测约 1.51 核、贴近配额；短采样窗口和调度间隔会带入少量偏差 |
+| `limiter` | 动态切换亲和性掩码（教学式 CPU Limiter） | 98.0% / 5.88 核 | 30.0% / 1.80 核 | 目标 30%（1.80 核），实际 1.80 核 |
+| `priority` | `SetPriorityClass`：后台工作负载 Normal → Idle | 平均批延迟 32.92 ms，p95 136.33 ms，20 批 | 7.09 ms，p95 7.28 ms，124 批 | **-78.5%**；优先级改变竞争时的调度顺序，不提供 CPU 配额 |
+| `memory` | `SetProcessWorkingSetSize(handle, -1, -1)` | 工作集 262 MB | 工作集 0 B | 私有提交仍是 257 MB；重新触页新增 **65,694** 次缺页，工作集回到 256.6 MB，耗时约 83 ms |
+| `power` | `SetProcessInformation(ProcessPowerThrottling)` 执行速度节流 | 96.7% / 5.80 核 | 98.5% / 5.91 核 | API 成功读回 `execution-speed=on`，但 CPU 使用基本不变（+1.9% 为噪声）；它是电源/调度提示而非硬配额 |
 
 完整控制台输出见 `docs/sample-output.txt`，机器可读结果见 `docs/sample-report.json`，环境信息见 `docs/sample-info.txt`。
 
@@ -134,7 +139,7 @@ CMake 生成器与架构参数按本机 Visual Studio 版本调整；可执行�
 ### 打包三架构发布产物
 
 ```powershell
-pwsh -File .\scripts\package-release.ps1 -Version 1.1.0
+pwsh -File .\scripts\package-release.ps1 -Version 1.2.0
 ```
 
 脚本会依次编译 x64、x86、ARM64 的 Release 版本，在 `artifacts\release` 生成每个架构的单文件 exe、zip（含 `README.md` 和 `LICENSE`）以及 `SHA256SUMS.txt`。在 ARM64 主机上交叉编译 x64/x86 需要安装对应的 MSVC 工具链；在 x64 主机上交叉编译 ARM64 同理。
@@ -158,7 +163,7 @@ pwsh -File .\scripts\package-release.ps1 -Version 1.1.0
 pwsh -File .\scripts\verify.ps1
 ```
 
-`verify.ps1` 默认会让全部类别 B 演示运行一遍（约 35 秒），断言结果写入 `build\verify-report.json`，然后调用 `scripts/verify-policies.ps1` 用模拟注册表和临时 Firefox 目录验证类别 A 的 40 多项策略断言；可加 `-SkipPolicies` 只跑运行时实验。类别 B 检查确定性行为（API 读回、硬限制后的核数、Job 容差、动态限幅跟踪、内存修剪后的重新缺页）以及优先级实验的方向性改善；在负载很重的机器上，计时类阈值可能需要更大容差。
+`verify.ps1` 默认会让全部类别 B 演示运行一遍（约 35 秒），断言结果写入 `build\verify-report.json`，然后调用 `scripts/verify-policies.ps1` 用模拟注册表和临时 Firefox 目录验证类别 A 的 82 项策略断言；可加 `-SkipPolicies` 只跑运行时实验。类别 A 断言覆盖 Edge 休眠超时的格式归一化与拒绝规则、Chrome Memory Saver 三档及 on/off/user、详细解释字段、推荐模式限制、OneDrive 冲突和 Firefox 合并/字节级回滚等。类别 B 检查确定性行为（API 读回、硬限制后的核数、Job 容差、动态限幅跟踪、内存修剪后的重新缺页）以及优先级实验的方向性改善；在负载很重的机器上，计时类阈值可能需要更大容差。
 
 ## 类别 B 运行时演示说明
 
@@ -179,7 +184,7 @@ pwsh -File .\scripts\verify.ps1
 
 - 机制：`CreateJobObjectW` + `SetInformationJobObject(JobObjectCpuRateControlInformation)`，`ControlFlags = ENABLE | HARD_CAP`，`CpuRate = percent * 100`。
 - 流程：在工作负载开始反压之前先把进程加入带 `KILL_ON_JOB_CLOSE` 的 Job，再在运行中设置 25% 的硬上限，最后查询读回确认。
-- 结果：配额为系统 CPU 的 25%（6 核系统约 1.50 核）。示例运行实测约 1.37 核，其他运行时会在 1.5 核附近上下波动；短采样窗口和调度间隔会造成少量偏差，因此不要把它当作精确的硬实时计量。
+- 结果：配额为系统 CPU 的 25%（6 核系统约 1.50 核）。示例运行实测约 1.51 核，其他运行时会在 1.5 核附近波动；短采样窗口和调度间隔会造成少量偏差，因此不要把它当作精确的硬实时计量。
 - 边界：CPU 速率控制约束整个 Job（包括子进程）；如果目标已在别的 Job 中，会受嵌套 Job、breakaway 标志和父 Job 配额影响；已运行进程不一定能被重新包裹；对浏览器/Office 这类多进程应用只限制一个进程会漏掉子进程。
 
 ### 4. `limiter`：动态亲和度占空比（Process Lasso CPU Limiter 思路）
@@ -192,13 +197,13 @@ pwsh -File .\scripts\verify.ps1
 ### 5. `priority`：优先级类与竞争响应性
 
 - 场景：后台忙等进程（4 个 Normal 线程）与延迟敏感探针都绑定到同一个 CPU 0，人为制造竞争。
-- 对照：后台为 Normal 时，探针平均批处理约 27.0 ms、p95 约 121.0 ms、完成 24 批；把后台降到 Idle 后，平均约 7.1 ms、p95 约 7.3 ms、完成 125 批。
+- 对照：后台为 Normal 时，探针平均批处理约 32.9 ms、p95 约 136.3 ms、完成 20 批；把后台降到 Idle 后，平均约 7.1 ms、p95 约 7.3 ms、完成 124 批。
 - 说明：优先级类改变的是竞争时的调度先后，不是 CPU 配额。被降到 Idle 的进程在 CPU 空闲时仍可运行；高/实时优先级可能饿死其他任务，所以本工具拒绝设置 `Realtime`。
 
 ### 6. `memory`：工作集修剪的收益与代价
 
 - 机制：内存工作负载先分配并触页 256 MB，父进程调用 `SetProcessWorkingSetSize(handle, -1, -1)` 修剪其工作集。
-- 结果：工作集立即从约 262 MB 降到 0 B，但私有提交仍约 257 MB；重新触页 256 MB 时发生约 65,702 次缺页，工作集回到约 257 MB，耗时约 259 ms。
+- 结果：工作集立即从约 262 MB 降到 0 B，但私有提交仍约 257 MB；重新触页 256 MB 时发生 65,694 次缺页，工作集回到约 257 MB，耗时约 83 ms。
 - 结论：修剪只是让页面离开工作集，不等于释放提交内存；反复“清内存”可能增加缺页、延迟和耗电。报告不推荐把它当成通用优化；本 demo 只用它展示代价。
 
 ### 7. `power`：执行速度节流是提示，不是配额
@@ -285,7 +290,7 @@ winperf worker <cpu|memory|latency> [内部工作负载选项]
 | `--memory-mb <MB>` | 256 | 内存演示触页大小（16-4096） |
 | `--json <路径>` | 无 | 写出 UTF-8 JSON 报告 |
 
-`policy` 的全部选项（`--profile`、`--set app.Policy=value`、`--scope user|machine`、`--mode mandatory|recommended`、`--apply`、`--dry-run`、`--backup-dir`、`--firefox-dir`、`--simulate-registry`、`--sandbox-registry`、`--json`）及每个应用的示例见 [docs/policies.md](docs/policies.md)。
+`policy` 的全部选项（`--profile`、`--set app.Policy=value`、`--edge-sleep-timeout`、`--chrome-memory-saver`、`--scope user|machine`、`--mode mandatory|recommended`、`--apply`、`--dry-run`、`--backup-dir`、`--firefox-dir`、`--simulate-registry`、`--sandbox-registry`、`--json`）的逐项说明及每个应用的示例见 [docs/policies.md](docs/policies.md)。
 
 `worker` 是 `demo` 自动拉起的内部工作负载进程，通过 stdin/stdout 的简单行协议与父进程握手（`INIT`/`GO`/`READY`/`RESULT`）。手动调试时也可以这样启动一个非门控 CPU 工作负载，然后用另一个终端 `inspect`/`apply`：
 

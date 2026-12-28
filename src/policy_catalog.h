@@ -9,7 +9,7 @@ namespace wp {
 
 enum class PolicyValueType { Dword, String, FirefoxBoolean };
 enum class PolicyHiveMode { ByScope, UserOnly, MachineOnly, FileOnly };
-enum class PolicyValueKind { Enum, IntRange };
+enum class PolicyValueKind { Enum, IntRange, Duration };
 
 struct PolicySpec {
     std::string app;
@@ -29,6 +29,12 @@ struct PolicySpec {
     std::wstring version;
     std::wstring summary;
     std::wstring docsUrl;
+    // 面向用户的详细说明：behavior 解释参数实际控制的功能，caveats 说明生效条件与代价，
+    // enumDetails 与 enumValues 一一对应；enumAliases 允许为枚举值提供可读别名。
+    std::wstring behavior;
+    std::wstring caveats;
+    std::vector<std::wstring> enumDetails;
+    std::vector<std::vector<std::string>> enumAliases;
 };
 
 struct PolicyAppInfo {
@@ -88,6 +94,8 @@ std::wstring policyAllowedValuesText(const PolicySpec& spec);
 bool canonicalizePolicyValue(const PolicySpec& spec, const std::wstring& raw, PolicyValue& out,
                              std::wstring& error);
 std::wstring policyValueText(const PolicySpec& spec, const PolicyValue& value);
+std::wstring policyValueLabelFor(const PolicySpec& spec, const std::wstring& canonicalValue);
+std::wstring policyValueDisplay(const PolicySpec& spec, const PolicyValue& value);
 
 std::vector<std::wstring> appInstallCandidates(const std::string& app);
 AppPresence detectPolicyApp(const std::string& app);
