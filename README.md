@@ -11,19 +11,17 @@ Windows 命令行进程性能调优工具，使用 C++17 与公开 Win32 API。�
 
 ## 1. 获取程序
 
-### 下载已发布版本（v1.2.0）
+### 下载已发布版本（v1.3.0）
 
-GitHub Release：[v1.2.0](https://github.com/AiProgram/WindowsPerfAdjuster/releases/tag/v1.2.0)
+GitHub Release：[v1.3.0](https://github.com/AiProgram/WindowsPerfAdjuster/releases/tag/v1.3.0)
 
 | 平台 | 单文件下载 | 压缩包（含 README、LICENSE、docs 文档） |
 |---|---|---|
-| Windows x64 | [winperf-v1.2.0-windows-x64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x64.exe) | [winperf-v1.2.0-windows-x64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x64.zip) |
-| Windows x86 | [winperf-v1.2.0-windows-x86.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x86.exe) | [winperf-v1.2.0-windows-x86.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-x86.zip) |
-| Windows ARM64 | [winperf-v1.2.0-windows-arm64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-arm64.exe) | [winperf-v1.2.0-windows-arm64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.2.0/winperf-v1.2.0-windows-arm64.zip) |
+| Windows x64 | [winperf-v1.3.0-windows-x64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.3.0/winperf-v1.3.0-windows-x64.exe) | [winperf-v1.3.0-windows-x64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.3.0/winperf-v1.3.0-windows-x64.zip) |
+| Windows x86 | [winperf-v1.3.0-windows-x86.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.3.0/winperf-v1.3.0-windows-x86.exe) | [winperf-v1.3.0-windows-x86.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.3.0/winperf-v1.3.0-windows-x86.zip) |
+| Windows ARM64 | [winperf-v1.3.0-windows-arm64.exe](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.3.0/winperf-v1.3.0-windows-arm64.exe) | [winperf-v1.3.0-windows-arm64.zip](https://github.com/AiProgram/WindowsPerfAdjuster/releases/download/v1.3.0/winperf-v1.3.0-windows-arm64.zip) |
 
-发布包是静态链接的 Release 可执行文件，无需另装 Visual C++ 运行库；下载后可核对 Release 附带的 `SHA256SUMS.txt`。
-
-> **版本提示**：上表 v1.2.0 不含 v1.3.0 新增的 `--app` / `--include-descendants` 多进程功能。当前源码版本为 **v1.3.0**，对应的 GitHub Release 尚未发布，请按下节从源码构建。
+发布包是静态链接的 Release 可执行文件，无需另装 Visual C++ 运行库；下载后可核对 Release 附带的 `SHA256SUMS.txt`。v1.3.0 的发布包包含 `--app` / `--include-descendants` 多进程功能与本文的最新使用指南。
 
 ### 从源码构建（v1.3.0）
 
